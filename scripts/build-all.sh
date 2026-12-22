@@ -13,7 +13,8 @@
 #   4. deploy/ 部署样例与 dist/README.txt、SHA256SUMS.txt
 #
 # 用法：
-#   bash scripts/build-all.sh
+#   bash scripts/build-all.sh            # 默认自动递增 patch 版本号
+#   AUTO_BUMP_VERSION=0 make dist        # 使用 build/config.yml 当前版本，不递增
 #   make dist
 # ==========================================================================
 set -euo pipefail
@@ -24,7 +25,6 @@ cd "$ROOT"
 # shellcheck source=lib/wails3-common.sh
 . "$ROOT/scripts/lib/wails3-common.sh"
 
-VERSION="$(bc_version)"
 APP_NAME="$(bc_read_info productName)"
 if [ -z "$APP_NAME" ]; then
   echo "错误：build/config.yml 的 info 段未声明 productName" >&2
@@ -53,6 +53,11 @@ if [ "$missing" = 1 ]; then
 fi
 # 提前校验 wails3 CLI（脚本内部通过 build.sh/package.sh 调用它）
 wails3_cli >/dev/null
+
+# 每次全平台打包默认自动递增 patch 版本，保证版本号随更新变化；
+# 递增后锁住开关，避免嵌套调用 package.sh 时重复递增。
+VERSION="$(bc_auto_bump_version)"
+export AUTO_BUMP_VERSION=0
 
 echo "==> 帮开门 ${VERSION} 全平台构建（主机 ${HOST_GOOS}/${HOST_GOARCH}）"
 

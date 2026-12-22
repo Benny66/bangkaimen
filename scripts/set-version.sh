@@ -3,6 +3,7 @@
 # set-version.sh — 更新版本号【单一真相】（build/config.yml 的 info.version）
 # --------------------------------------------------------------------------
 # 用法：bash scripts/set-version.sh <version>   （如 0.1.0）
+#       bash scripts/set-version.sh --bump      （patch 位 +1，如 1.0.0 → 1.0.1）
 #
 # 版本号只在这里写入，其余一切由它派生：
 #   macOS Info.plist / Windows exe 版本资源 / NSIS 注册表（wails3 渲染）
@@ -20,9 +21,10 @@
 # ==========================================================================
 set -euo pipefail
 
-VERSION="${1:-}"
-if [ -z "$VERSION" ]; then
+RAW_VERSION="${1:-}"
+if [ -z "$RAW_VERSION" ]; then
   echo "用法: $0 <version>   （如 0.1.0）" >&2
+  echo "      $0 --bump      （patch 位自动 +1）" >&2
   exit 1
 fi
 
@@ -31,6 +33,12 @@ cd "$ROOT"
 
 # shellcheck source=lib/wails3-common.sh
 . "$ROOT/scripts/lib/wails3-common.sh"
+
+if [ "$RAW_VERSION" = "--bump" ]; then
+  VERSION="$(bc_next_patch_version)"
+else
+  VERSION="$RAW_VERSION"
+fi
 
 # 格式校验：NSIS 的 VIProductVersion 形如 "${INFO_PRODUCTVERSION}.0"，要求数字点分。
 # 非数字版本（v1.2.3 的前缀、git describe 的 abc1234）会让 Windows 打包在最后一步失败，

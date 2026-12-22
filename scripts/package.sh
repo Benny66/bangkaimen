@@ -87,6 +87,9 @@ case "$TARGET" in
 esac
 
 # ---- 打包 ----
+# 每次独立打包默认自动递增 patch 版本；build-all.sh / release.sh / CI 会通过
+# AUTO_BUMP_VERSION=0 关闭，由外层统一决定版本，避免多平台产物版本不一致。
+bc_auto_bump_version >/dev/null
 echo "==> 打包目标: $TARGET (当前: $CUR_PLATFORM) ..."
 
 case "$TARGET" in

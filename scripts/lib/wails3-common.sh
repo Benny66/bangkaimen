@@ -91,6 +91,37 @@ bc_version() {
   printf '%s' "$v"
 }
 
+# ---- bc_next_patch_version：按语义化版本的 patch 位 +1 ----
+# 支持 3 段（1.2.3 → 1.2.4）与 4 段（1.2.3.4 → 1.2.3.5）；
+# 4 段的第 4 位用于构建号，递增时保持前三位不变。
+bc_next_patch_version() {
+  local cur major minor patch extra
+  cur="$(bc_version)"
+  IFS='.' read -r major minor patch extra <<< "$cur"
+  if [ -n "${extra:-}" ]; then
+    printf '%s.%s.%s.%s' "$major" "$minor" "$patch" "$((10#$extra + 1))"
+  else
+    printf '%s.%s.%s' "$major" "$minor" "$((10#$patch + 1))"
+  fi
+}
+
+# ---- bc_auto_bump_version：打包前自动把版本号 patch +1，并输出新版本 ----
+# 目的：每次脚本打包（make dist / make package）版本号都会变化，避免「代码更新了
+# 但产物仍叫 1.0.0」的困惑。显式传入 AUTO_BUMP_VERSION=0 可关闭（CI 按 tag
+# 发布、release.sh 指定版本时必须关闭，否则会与给定版本打架）。
+bc_auto_bump_version() {
+  if [ "${AUTO_BUMP_VERSION:-1}" = "0" ]; then
+    bc_version
+    return 0
+  fi
+  local old next
+  old="$(bc_version)"
+  next="$(bc_next_patch_version)"
+  bash scripts/set-version.sh "$next" >&2
+  echo "  ✓ 自动递增版本：${old} → ${next}（AUTO_BUMP_VERSION=0 可关闭）" >&2
+  printf '%s' "$next"
+}
+
 # ---- plist_string：取 plist 中某个 key 的 <string> 取值 ----
 # 用法：plist_string <plist 路径> <key>
 # 手写解析而非 plutil：plutil 只存在于 macOS，而构建脚本要在三平台跑。

@@ -134,6 +134,8 @@ jobs:
 
       - name: Package
         if: steps.template.outputs.is_template == 'false'
+        env:
+          AUTO_BUMP_VERSION: '0'
         run: make package os=${{ matrix.target }}
 
       # 产物按「应用名-版本-平台」重命名，用户看到的就是可用的资产名

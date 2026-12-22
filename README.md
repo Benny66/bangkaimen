@@ -146,6 +146,8 @@ make dist
 # 等价于 bash scripts/build-all.sh
 ```
 
+> 每次执行 `make dist`（或单独执行 `make package`）都会自动把 patch 版本号 +1（如 `1.0.0 → 1.0.1`），并把新版本写回 `build/config.yml` 后渲染进所有产物；如需固定当前版本，可用 `AUTO_BUMP_VERSION=0 make dist`。
+
 执行后产物统一放在 `dist/`：
 
 - `bangkaimen-server-<version>-linux-amd64`：Linux 服务器部署用 Go 服务端（已内嵌 H5，启动后直接访问 `/` 即可打开手机 H5）
@@ -202,10 +204,11 @@ avatar:
 | `make test-server` | 仅运行共享协议与服务端 Go 测试 |
 | `make build-h5` | 构建手机 H5 到 `server/internal/webui/dist` |
 | `make build-server` | 构建内嵌 H5 的服务端单二进制到 `build/bin/bangkaimen-server` |
-| `make dist` / `bash scripts/build-all.sh` | 一键构建全部交付物到 `dist/`：Linux/macOS Go 服务端（H5 已内嵌）、Windows 桌面客户端、macOS 通用 DMG 与部署样例 |
+| `make dist` / `bash scripts/build-all.sh` | 一键构建全部交付物到 `dist/`：自动递增 patch 版本、Linux/macOS Go 服务端（H5 已内嵌）、Windows 桌面客户端、macOS 通用 DMG 与部署样例 |
 | `make dev-server` / `make dev-h5` | 本地启动 Go 服务端 / 手机 H5 开发服务 |
 | `make dev` / `make build` | 开发运行 / 构建当前平台桌面客户端 |
-| `make package os=macos\|windows\|linux` | 打包当前平台真安装包（macOS `.dmg` / Windows NSIS 安装器） |
+| `make package os=macos\|windows\|linux` | 打包当前平台真安装包（macOS `.dmg` / Windows NSIS 安装器）；默认自动递增 patch 版本 |
+| `bash scripts/set-version.sh --bump` | 仅递增版本号并渲染构建资源，不执行打包 |
 | `make smoke-door` | 三端协议冒烟测试（临时端口 / DB / 头像目录，覆盖登录、WS、求助状态机、限流与优雅退出） |
 | `make brand-assets` | 从 `assets/brand/logo.svg` 同步桌面图标、H5 图标、界面 SVG 与文档图 |
 | `make smoke-brand` | 品牌资产冒烟测试（母版同步、图标存在、H5/桌面接线护栏） |
