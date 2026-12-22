@@ -3,11 +3,13 @@ package door
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"net/url"
 	"sort"
@@ -31,6 +33,8 @@ const (
 	defaultRingInterval  = 10 * time.Second
 	defaultHTTPTimeout   = 15 * time.Second
 	maxResponseBodyBytes = 1 << 20
+	avatarFetchTimeout   = 8 * time.Second
+	maxAvatarBytes       = 2 << 20
 )
 
 // Alert 是匹配本机提醒条件的当前求助横幅数据。
@@ -338,6 +342,79 @@ func (c *Controller) snapshotStateLocked() State {
 	})
 	st.Alerts = alerts
 	return st
+}
+
+// AvatarData 由桌面端 Go 侧拉取头像并转为 data URL 供 WebView 展示。
+//
+// 为什么不让 WebView 直接加载远程头像：WKWebView/WebView2 会走系统代理与
+// ATS 策略，头像域名在部分代理配置下会一直挂起（既不触发 load 也不触发
+// error），页面就只剩空白圆；Go 的 HTTP 客户端走自己的连接栈更可控。
+// 同时把服务端返回的相对地址（如 /avatars/benny.png）按当前 server_url
+// 解析，避免在 wails:// 原点下误请求本地资源。
+func (c *Controller) AvatarData(rawURL string) (string, error) {
+	target, err := c.resolveAvatarURL(rawURL)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), avatarFetchTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return "", apperr.Validation("头像地址格式不正确")
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return "", apperr.New(apperr.CodeInternal, "头像加载失败")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", apperr.New(apperr.CodeNotFound, "头像不存在")
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAvatarBytes+1))
+	if err != nil {
+		return "", apperr.New(apperr.CodeInternal, "读取头像失败")
+	}
+	if len(data) == 0 || len(data) > maxAvatarBytes {
+		return "", apperr.New(apperr.CodeInternal, "头像图片大小不合法")
+	}
+	mediaType, _, err := mime.ParseMediaType(strings.TrimSpace(resp.Header.Get("Content-Type")))
+	if err != nil || !strings.HasPrefix(mediaType, "image/") {
+		// 有些静态资源网关不返回准确 Content-Type（或给 octet-stream），按内容嗅探兜底。
+		mediaType = http.DetectContentType(data)
+	}
+	if !strings.HasPrefix(mediaType, "image/") {
+		return "", apperr.New(apperr.CodeInternal, "头像响应不是图片")
+	}
+	return "data:" + mediaType + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
+// resolveAvatarURL 校验头像地址，并把相对路径解析到当前登录的服务端地址。
+func (c *Controller) resolveAvatarURL(rawURL string) (*url.URL, error) {
+	raw := strings.TrimSpace(rawURL)
+	if raw == "" {
+		return nil, apperr.Validation("头像地址为空")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil, apperr.Validation("头像地址格式不正确")
+	}
+	if u.Scheme == "" {
+		if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
+			return nil, apperr.Validation("头像地址格式不正确")
+		}
+		c.mu.Lock()
+		serverURL := c.state.ServerURL
+		c.mu.Unlock()
+		base, err := url.Parse(serverURL)
+		if err != nil || base.Scheme == "" || base.Host == "" {
+			return nil, apperr.Validation("服务端地址无效，无法解析头像地址")
+		}
+		u = base.ResolveReference(u)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, apperr.Validation("头像地址格式不正确")
+	}
+	return u, nil
 }
 
 // Login 使用服务端地址 + 英文名 + 共用口令登录；口令只用于本次请求，不落盘。

@@ -1,6 +1,7 @@
 package door
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -1184,5 +1185,67 @@ func TestControllerLogoutClearsSessionKeepsPrefs(t *testing.T) {
 	}
 	if err := ctrl.Reconnect(); err == nil || !strings.Contains(err.Error(), "请先登录") {
 		t.Errorf("未登录时 Reconnect 应提示先登录，实际: %v", err)
+	}
+}
+
+func TestAvatarDataFetchesAndResolvesRelativeURL(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\nfake-avatar")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/avatars/benny.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(png)
+	})
+	mux.HandleFunc("/remote.jpg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg; charset=binary")
+		_, _ = w.Write([]byte("jpg"))
+	})
+	mux.HandleFunc("/text", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("not an image"))
+	})
+	mux.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(make([]byte, maxAvatarBytes+1))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	cfg := newTestConfig(t)
+	cfg.DoorServerURL = srv.URL
+	ctrl := NewController(cfg, Deps{LockDetector: &fakeLockDetector{}})
+	t.Cleanup(ctrl.Close)
+
+	got, err := ctrl.AvatarData("/avatars/benny.png")
+	if err != nil {
+		t.Fatalf("拉取相对头像失败: %v", err)
+	}
+	want := "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
+	if got != want {
+		t.Fatalf("相对头像 data URL 不匹配: got %q want %q", got, want)
+	}
+
+	got, err = ctrl.AvatarData(srv.URL + "/remote.jpg")
+	if err != nil {
+		t.Fatalf("拉取绝对头像失败: %v", err)
+	}
+	if got != "data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString([]byte("jpg")) {
+		t.Fatalf("绝对头像 data URL 不匹配: %q", got)
+	}
+
+	badInputs := []string{"", "avatars/benny.png", "//evil.example/x.png", "file:///etc/passwd"}
+	for _, in := range badInputs {
+		if _, err := ctrl.AvatarData(in); err == nil {
+			t.Errorf("非法头像地址 %q 应被拒绝", in)
+		}
+	}
+
+	if _, err := ctrl.AvatarData(srv.URL + "/missing.png"); err == nil {
+		t.Error("404 头像应返回错误")
+	}
+	if _, err := ctrl.AvatarData(srv.URL + "/text"); err == nil {
+		t.Error("非图片响应应返回错误")
+	}
+	if _, err := ctrl.AvatarData(srv.URL + "/big"); err == nil {
+		t.Error("超过大小上限的头像应返回错误")
 	}
 }

@@ -626,6 +626,12 @@ func (a *App) GetDoorState() door.State {
 	return a.ensureDoor().GetState()
 }
 
+// DoorAvatarData 拉取头像图片并返回 data URL，避免 WebView 直接请求远程头像时
+// 受系统代理/ATS 影响而一直挂起；相对头像地址会按当前服务端地址解析。
+func (a *App) DoorAvatarData(avatarURL string) (string, error) {
+	return a.ensureDoor().AvatarData(avatarURL)
+}
+
 // DoorSetManualStatus 设置手动在线状态：auto / away / dnd。
 func (a *App) DoorSetManualStatus(status string) error {
 	return a.ensureDoor().SetManualStatus(status)
