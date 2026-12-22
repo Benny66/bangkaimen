@@ -63,6 +63,9 @@ type App struct {
 	// 用 atomic 而非普通 bool：写在 ServiceStartup（框架启动 goroutine），读在关窗
 	// 钩子（事件循环），跨线程访问。make lint 的 go vet 会拦下裸 bool 的竞态写法。
 	trayUp atomic.Bool
+	// badgeMu / badgeLabel 缓存最近一次写入的程序坞角标，避免同一状态重复调 AppKit。
+	badgeMu    sync.Mutex
+	badgeLabel string
 }
 
 // NewApp 创建应用实例，注入服务聚合与配置（由 main.go 完成组合根组装）。
@@ -104,6 +107,11 @@ func (a *App) ensureDoor() *door.Controller {
 	a.doorOnce.Do(func() {
 		a.door = door.NewController(a.cfg, door.Deps{
 			Emit: func(name string, data any) {
+				if name == door.EventState {
+					if st, ok := data.(door.State); ok {
+						a.syncDockBadge(st.Alerts)
+					}
+				}
 				if a.app != nil {
 					a.app.Event.Emit(name, data)
 				}
@@ -217,15 +225,30 @@ func (a *App) ServiceStartup(_ context.Context, _ application.ServiceOptions) er
 	return nil
 }
 
+// syncDockBadge 把当前提醒数量同步到 macOS 程序坞角标；没有提醒时清除。
+// 其他平台由 dock_badge_other.go 提供空实现。
+func (a *App) syncDockBadge(alerts []door.Alert) {
+	label := dockBadgeLabel(len(alerts))
+	a.badgeMu.Lock()
+	if a.badgeLabel == label {
+		a.badgeMu.Unlock()
+		return
+	}
+	a.badgeLabel = label
+	a.badgeMu.Unlock()
+	dockBadgeLabelWriter(label)
+}
+
 // ServiceShutdown 实现 application.Service 的关闭钩子（对应 v2 的 OnShutdown）。
 //
 // 框架保证：收到过 Startup 的服务必然收到 Shutdown（除非关闭过程 panic），
 // 且在 Options.OnShutdown 之后、按注册逆序调用。
 func (a *App) ServiceShutdown() error {
-	// 1. 关闭帮开门控制器（断开 WS、停提醒定时器与锁屏轮询）
+	// 1. 关闭帮开门控制器（断开 WS、停提醒定时器与锁屏轮询），并清掉程序坞角标
 	if a.door != nil {
 		a.door.Close()
 	}
+	a.syncDockBadge(nil)
 	// 2. 停托盘
 	if a.trayStop != nil {
 		a.trayStop()
@@ -623,7 +646,9 @@ func (a *App) DoorLogout() error {
 
 // GetDoorState 返回帮开门客户端当前完整状态。
 func (a *App) GetDoorState() door.State {
-	return a.ensureDoor().GetState()
+	st := a.ensureDoor().GetState()
+	a.syncDockBadge(st.Alerts)
+	return st
 }
 
 // DoorAvatarData 拉取头像图片并返回 data URL，避免 WebView 直接请求远程头像时
