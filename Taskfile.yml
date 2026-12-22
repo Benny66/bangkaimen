@@ -39,10 +39,13 @@ vars:
   # 于是应用内版本退回 appinfo 的 "dev" 兜底——这正是开发态应有的行为。
   VERSION: ""
   COMMIT: ""
+  # 构建期读取的桌面端默认服务器地址（来自 release.config.yaml / DOOR_SERVER_URL）。
+  # 不写进源码：由 scripts/build.sh 传入，经 -ldflags 注入 appinfo.InjectedDoorServerURL。
+  DOOR_SERVER_URL: ""
 
   # 拼进各平台 BUILD_FLAGS 的 -ldflags 片段。
   # 单引号：YAML 字面量，不要把 {{}} 当作 YAML 语法。
-  VERSION_LDFLAGS: '{{if .VERSION}}-X {{.MODULE}}/internal/appinfo.InjectedVersion={{.VERSION}}{{end}}{{if .COMMIT}} -X {{.MODULE}}/internal/appinfo.InjectedCommit={{.COMMIT}}{{end}}'
+  VERSION_LDFLAGS: '{{if .VERSION}}-X {{.MODULE}}/internal/appinfo.InjectedVersion={{.VERSION}}{{end}}{{if .COMMIT}} -X {{.MODULE}}/internal/appinfo.InjectedCommit={{.COMMIT}}{{end}}{{if .DOOR_SERVER_URL}} -X {{.MODULE}}/internal/appinfo.InjectedDoorServerURL={{.DOOR_SERVER_URL}}{{end}}'
 
 includes:
   common: ./build/Taskfile.yml

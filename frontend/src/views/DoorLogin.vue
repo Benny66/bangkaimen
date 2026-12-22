@@ -82,7 +82,7 @@ async function submit() {
         </label>
 
         <details class="login__server" :open="!store.state.server_url">
-          <summary class="login__summary">服务器地址（首次使用请填写部署地址）</summary>
+          <summary class="login__summary">服务器地址（{{ serverURL || '未预置，请填写' }}）</summary>
           <input
             v-model="serverURL"
             class="login__input"

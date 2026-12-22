@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"bangkaimeng/internal/apperr"
+	"bangkaimeng/internal/appinfo"
 	"bangkaimeng/internal/config"
 	"bangkaimeng/pkg/protocol"
 )
@@ -1226,11 +1227,18 @@ func defaultHTTPErrorMessage(status int) string {
 }
 
 func normalizeServerURL(raw string) string {
-	return strings.TrimRight(strings.TrimSpace(raw), "/")
+	s := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if s == "" {
+		s = appinfo.DefaultDoorServerURL()
+	}
+	return s
 }
 
 func normalizeAndValidateServerURL(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
+	if s == "" {
+		s = appinfo.DefaultDoorServerURL()
+	}
 	if s == "" {
 		return "", errors.New("请输入服务器地址")
 	}

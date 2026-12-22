@@ -6,6 +6,9 @@ bangkaimeng
 # 服务端本地配置文件（含真实共用口令，不入库；样例见 deploy/config.yaml.example）
 config.yaml
 
+# 桌面客户端正式构建配置（含真实服务器地址，不入库；样例见 release.config.yaml.example）
+release.config.yaml
+
 # 本地数据库文件
 *.db
 *.db-journal

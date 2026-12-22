@@ -117,6 +117,14 @@ make build-server
 
 ### 3. 构建或运行桌面客户端
 
+正式构建前先准备本地构建配置，把默认服务器地址注入客户端（配置文件已 gitignore，不会进入 Git）：
+
+```bash
+cp release.config.yaml.example release.config.yaml
+# 编辑 release.config.yaml：把 door_server_url 改为你的部署地址（如 https://door.example.com）
+# 也可以用环境变量临时覆盖：DOOR_SERVER_URL=https://door.example.com make build
+```
+
 ```bash
 # 开发态（wails3 dev，前端热更新 + 自动生成绑定）
 make dev
@@ -127,7 +135,7 @@ make build
 # Windows：build/bin/bangkaimeng.exe
 ```
 
-首次打开桌面客户端会显示登录页：填写英文名、共用口令与服务端地址（客户端不内置具体部署域名）。本地联调时服务器地址填 `http://127.0.0.1:8080` 即可。
+构建时 `scripts/build.sh` 会读取 `release.config.yaml`（或 `DOOR_SERVER_URL`），通过 `-ldflags` 注入 `internal/appinfo.InjectedDoorServerURL`。成品客户端首次打开登录页时服务器地址已自动预填，只需填英文名与共用口令；未配置构建地址的开源构建才会要求手填。本地联调时服务器地址填 `http://127.0.0.1:8080` 即可。H5 走同源请求，不需要预置地址。
 
 ### 4. 前端开发服务（可选）
 
@@ -284,7 +292,7 @@ go test -race ./pkg/... ./server/... ./internal/door/...
 1. 按 [`deploy/config.yaml.example`](deploy/config.yaml.example) 准备 `/etc/bangkaimen/config.yaml`（属主 `bangkaimen`、权限 `600`，不要提交真实口令）。
 2. 使用 [`deploy/bangkaimen.service`](deploy/bangkaimen.service) 以独立用户运行服务端（通过 `-config /etc/bangkaimen/config.yaml` 读取配置）。
 3. 使用 [`deploy/Caddyfile`](deploy/Caddyfile) 将 `door.example.com` 反代到 `127.0.0.1:8080`，自动签发 HTTPS 证书并透传 WebSocket。
-4. 通过 HTTPS 访问 H5，确认 `wss://door.example.com/ws` 可连接；桌面端登录时服务器地址填写你的 HTTPS 域名。
+4. 通过 HTTPS 访问 H5，确认 `wss://door.example.com/ws` 可连接；桌面端构建前把 `release.config.yaml` 的 `door_server_url` 配成你的 HTTPS 域名，登录页会自动预填。
 
 完整步骤、配置项、数据库备份、头像规则与常见问题见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
 

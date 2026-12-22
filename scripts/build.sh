@@ -128,6 +128,12 @@ if [ -z "$APP_NAME" ]; then
   exit 1
 fi
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
+DOOR_SERVER_URL="$(bc_door_server_url)"
+if [ -n "$DOOR_SERVER_URL" ]; then
+  echo "  ✓ 已从构建配置读取桌面端默认服务器地址（-ldflags 注入）"
+else
+  echo "  ⚠ 未配置 release.config.yaml / DOOR_SERVER_URL：客户端不预置服务器地址，首次登录需手填" >&2
+fi
 
 # ---- 显式渲染构建资源（v3 必须的一步，见头部差异 a）----
 bc_render_assets
@@ -138,9 +144,9 @@ echo "==> 构建 ${APP_NAME} ${VERSION}${COMMIT:+ (提交 ${COMMIT})} → 目标
 # 遇到第一个非 flag 参数就停止，`VERSION=x` 不含 `-` 前缀、会被当作位置参数
 # 原样交给 Taskfile 变量，排在它后面的 flag 就再也不被解析了。
 if [ "$WAILS_SUBCMD" = "task" ]; then
-  "$(wails3_cli)" task "$ACTION" "$@" VERSION="$VERSION" COMMIT="$COMMIT"
+  "$(wails3_cli)" task "$ACTION" "$@" VERSION="$VERSION" COMMIT="$COMMIT" DOOR_SERVER_URL="$DOOR_SERVER_URL"
 else
-  "$(wails3_cli)" "$WAILS_SUBCMD" "$@" VERSION="$VERSION" COMMIT="$COMMIT"
+  "$(wails3_cli)" "$WAILS_SUBCMD" "$@" VERSION="$VERSION" COMMIT="$COMMIT" DOOR_SERVER_URL="$DOOR_SERVER_URL"
 fi
 
 # ---- 回读校验 ----
@@ -203,6 +209,17 @@ if [ -n "$ARTIFACT" ]; then
     echo "      检查根 Taskfile.yml 的 VERSION_LDFLAGS 是否拼进了平台 BUILD_FLAGS。" >&2
     echo "      链接器对 -X 的错误符号静默忽略，链子断了不会报错，只会让应用内版本退回 dev。" >&2
     exit 1
+  fi
+
+  if [ -n "$DOOR_SERVER_URL" ]; then
+    if grep -aqF "$DOOR_SERVER_URL" "$ARTIFACT"; then
+      echo "  ✓ 默认服务器地址已注入产物（登录页将自动预填）"
+    else
+      echo "错误：产物中找不到构建配置里的服务器地址 —— -ldflags 注入链路断了" >&2
+      echo "      检查 scripts/build.sh 是否传入 DOOR_SERVER_URL，以及 Taskfile.yml 的" >&2
+      echo "      VERSION_LDFLAGS 是否注入 internal/appinfo.InjectedDoorServerURL。" >&2
+      exit 1
+    fi
   fi
 
   if [ -n "$ARTIFACT_PLIST" ] && [ -f "$ARTIFACT_PLIST" ]; then

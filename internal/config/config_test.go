@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"bangkaimeng/internal/appdir"
+	"bangkaimeng/internal/appinfo"
 )
 
 // isolateHome 把数据目录重定向到测试临时目录，避免污染真实配置目录。
@@ -130,17 +131,27 @@ func TestSaveUsesSnakeCaseTags(t *testing.T) {
 	}
 }
 
-// TestDoorConfigDefaults 帮开门默认配置：服务端地址默认留空（不内置具体域名）、手动状态 auto、通知开关默认开启。
+// TestDoorConfigDefaults 帮开门默认配置：未注入构建地址时服务端地址留空（不内置具体域名）、手动状态 auto、通知开关默认开启。
 func TestDoorConfigDefaults(t *testing.T) {
 	cfg := Default()
 	if cfg.DoorServerURL != "" {
-		t.Errorf("DoorServerURL = %q，期望默认留空", cfg.DoorServerURL)
+		t.Errorf("DoorServerURL = %q，期望未注入时默认留空", cfg.DoorServerURL)
 	}
 	if cfg.DoorManualStatus != "auto" {
 		t.Errorf("DoorManualStatus = %q，期望 auto", cfg.DoorManualStatus)
 	}
 	if !cfg.DoorNotifySound || !cfg.DoorNotifySystem {
 		t.Errorf("通知开关默认应为 true，实际 sound=%v system=%v", cfg.DoorNotifySound, cfg.DoorNotifySystem)
+	}
+}
+
+// 构建期注入默认服务器地址后，首次启动的配置应自动带上该地址（用户无需手填）。
+func TestDoorConfigUsesInjectedServerURL(t *testing.T) {
+	old := appinfo.InjectedDoorServerURL
+	appinfo.InjectedDoorServerURL = "https://door.example.com/"
+	t.Cleanup(func() { appinfo.InjectedDoorServerURL = old })
+	if got := Default().DoorServerURL; got != "https://door.example.com" {
+		t.Fatalf("DoorServerURL = %q，期望构建注入值（去掉末尾斜杠）", got)
 	}
 }
 

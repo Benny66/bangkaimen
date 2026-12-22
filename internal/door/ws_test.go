@@ -12,6 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"bangkaimeng/internal/appinfo"
 	"bangkaimeng/pkg/protocol"
 )
 
@@ -454,7 +455,7 @@ func TestWSClientReconnectsAndUsesLatestStateInAuth(t *testing.T) {
 	}
 }
 
-// 空服务器地址必须明确报错，禁止回退到任何内置域名。
+// 未注入构建期默认地址时，空服务器地址必须明确报错，禁止回退到任何写死域名。
 func TestNormalizeAndValidateServerURLRejectsEmpty(t *testing.T) {
 	if _, err := normalizeAndValidateServerURL(""); err == nil {
 		t.Fatal("空服务器地址应返回错误")
@@ -464,5 +465,22 @@ func TestNormalizeAndValidateServerURLRejectsEmpty(t *testing.T) {
 	}
 	if got := normalizeServerURL("  "); got != "" {
 		t.Fatalf("空白地址规整后应保持为空，实际 %q", got)
+	}
+}
+
+// 构建期注入了默认服务器地址时，空地址应回退到注入值，用户无需手填。
+func TestNormalizeServerURLUsesInjectedDefault(t *testing.T) {
+	old := appinfo.InjectedDoorServerURL
+	appinfo.InjectedDoorServerURL = "https://door.example.com/"
+	t.Cleanup(func() { appinfo.InjectedDoorServerURL = old })
+	if got := normalizeServerURL("  "); got != "https://door.example.com" {
+		t.Fatalf("normalizeServerURL(空白) = %q，期望回退注入值", got)
+	}
+	got, err := normalizeAndValidateServerURL(" ")
+	if err != nil || got != "https://door.example.com" {
+		t.Fatalf("normalizeAndValidateServerURL(空白) = %q, err=%v，期望回退注入值", got, err)
+	}
+	if keep := normalizeServerURL("https://custom.example.com/"); keep != "https://custom.example.com" {
+		t.Fatalf("显式地址不应被注入值覆盖，实际 %q", keep)
 	}
 }

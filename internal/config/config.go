@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"bangkaimeng/internal/appdir"
+	"bangkaimeng/internal/appinfo"
 	"bangkaimeng/pkg/protocol"
 )
 
@@ -50,7 +51,8 @@ type Config struct {
 
 	// ---- 帮开门桌面客户端配置（不保存共用口令，只保存登录后的无状态令牌）----
 
-	// DoorServerURL 帮开门服务端地址；首次使用由用户在登录页填写，代码不内置具体部署域名。
+	// DoorServerURL 帮开门服务端地址；优先使用构建期注入的默认地址（见 appinfo.InjectedDoorServerURL），
+	// 未注入时为空，首次使用再由用户在登录页填写。源码不写死具体部署域名。
 	DoorServerURL string `json:"door_server_url"`
 	// DoorToken 登录成功后的 Bearer/WS 鉴权令牌；退出登录或令牌失效时清空。
 	DoorToken string `json:"door_token"`
@@ -73,7 +75,7 @@ type Config struct {
 func Default() *Config {
 	return &Config{
 		Theme:            "",
-		DoorServerURL:    "",
+		DoorServerURL:    appinfo.DefaultDoorServerURL(),
 		DoorManualStatus: string(protocol.ManualAuto),
 		DoorNotifySound:  true,
 		DoorNotifySystem: true,

@@ -1,0 +1,5 @@
+# 桌面客户端正式构建时预置的默认服务器地址。
+# 复制为 release.config.yaml（已 gitignore，不要提交），改成你的实际部署地址；
+# scripts/build.sh 会在构建时读取并通过 -ldflags 注入客户端。
+# 也可用环境变量 DOOR_SERVER_URL 临时覆盖（优先级高于本文件）。
+door_server_url: "https://your-server.example.com"

@@ -122,6 +122,46 @@ bc_auto_bump_version() {
   printf '%s' "$next"
 }
 
+# ---- bc_door_server_url：读取构建期预置的桌面端默认服务器地址 ----
+# 优先级：环境变量 DOOR_SERVER_URL > 项目根 release.config.yaml 的 door_server_url。
+# 两者都没有时输出空串（不报错）：开源构建不预置地址仍可编译，只是首次登录需手填。
+# 地址会经 -ldflags 注入 appinfo.InjectedDoorServerURL，源码不出现真实域名。
+# 注意：不要 echo 地址值，避免构建日志或 CI 输出泄露部署地址。
+bc_door_server_url() {
+  local raw="${DOOR_SERVER_URL:-}"
+  if [ -z "$raw" ] && [ -f release.config.yaml ]; then
+    raw="$(awk '
+      /^[ \t]*#/ || /^[ \t]*$/ { next }
+      {
+        line = $0
+        sub(/^[ \t]+/, "", line)
+        if (line ~ /^door_server_url[ \t]*:/) {
+          sub(/^door_server_url[ \t]*:/, "", line)
+          sub(/[ \t]*#.*$/, "", line)
+          print line
+          exit
+        }
+      }
+    ' release.config.yaml | tr -d '\042\047' | tr -d '[:space:]')"
+  fi
+  raw="${raw%/}"
+  if [ -z "$raw" ]; then
+    return 0
+  fi
+  case "$raw" in
+    http://*|https://*) ;;
+    *)
+      echo "错误：release.config.yaml / DOOR_SERVER_URL 的服务器地址必须以 http:// 或 https:// 开头" >&2
+      exit 1
+      ;;
+  esac
+  if [[ ! "$raw" =~ ^https?://[^[:space:]\"\']+$ ]]; then
+    echo "错误：release.config.yaml / DOOR_SERVER_URL 的服务器地址包含非法字符" >&2
+    exit 1
+  fi
+  printf '%s' "$raw"
+}
+
 # ---- plist_string：取 plist 中某个 key 的 <string> 取值 ----
 # 用法：plist_string <plist 路径> <key>
 # 手写解析而非 plutil：plutil 只存在于 macOS，而构建脚本要在三平台跑。

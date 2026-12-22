@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"runtime"
 	"runtime/debug"
+	"strings"
 
 	"bangkaimeng/internal/appdir"
 )
@@ -42,6 +43,21 @@ var InjectedVersion string
 // InjectedCommit 是构建期注入的 VCS 提交短哈希，默认空串。
 // 与版本号分开注入：版本号必须是数字点分格式（NSIS 限制），放不下提交信息。
 var InjectedCommit string
+
+// InjectedDoorServerURL 是构建期注入的桌面客户端默认服务器地址，默认空串。
+// 由本地 release.config.yaml（已 gitignore）或环境变量 DOOR_SERVER_URL 提供，
+// 经 scripts/build.sh → Taskfile.yml 的 -ldflags 注入；源码不写死任何生产域名。
+var InjectedDoorServerURL string
+
+// DefaultDoorServerURL 返回构建期注入的桌面客户端默认服务器地址（去空白与末尾斜杠）；
+// 未注入时返回空串，此时首次登录需要用户手填地址（开源构建的默认行为）。
+func DefaultDoorServerURL() string {
+	s := strings.TrimSpace(InjectedDoorServerURL)
+	if s == "" {
+		return ""
+	}
+	return strings.TrimRight(s, "/")
+}
 
 // Resolve 返回版本号：注入值 > VCS 提交短哈希 > "dev"。
 func Resolve() string {
