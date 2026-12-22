@@ -13,7 +13,8 @@ WAILS := $(shell go env GOPATH)/bin/wails3
 # 递归展开只在使用到它的 recipe 里求值，那时 require-dist 前置检查已通过。
 GO_PKGS = $(shell go list ./... | grep -v node_modules)
 
-.PHONY: help dev dev-mcp build test lint smoke package gen verify-gen require-dist
+.PHONY: help dev dev-mcp build test lint smoke package gen verify-gen require-dist \
+	build-h5 dev-server dev-h5 build-server test-server smoke-door brand-assets smoke-brand
 
 help: ## 列出所有命令及用途
 	@echo "可用命令："
@@ -61,21 +62,48 @@ require-dist:
 	  exit 1; \
 	}
 
-test: require-dist ## 运行 Go 测试（含架构护栏）
+test: require-dist ## 运行 Go 测试（含架构护栏、共享协议与服务端）
 	go test $(GO_PKGS)
 
 # 前端类型检查不可省：开发态 vite 只剥离类型不做检查，缺了这步类型错误会漂到打包才炸。
 # 注意 recipe 内的 `cd frontend` 只影响该行（每行一个 shell），不会泄漏给后续行。
-lint: require-dist ## 静态检查（gofmt + Go 护栏 + go vet + 前端 ESLint + TS 类型）
+lint: require-dist ## 静态检查（gofmt + Go 护栏与服务端测试 + go vet + 前端 ESLint + TS 类型）
 	@test -z "$$(gofmt -l . | grep -v node_modules)" || (echo "gofmt 未通过，请运行 gofmt -w 修复:" && gofmt -l . | grep -v node_modules && exit 1)
-	go test ./internal/guard/ && go vet $(GO_PKGS)
+	go test ./internal/guard/ ./pkg/... ./server/... && go vet $(GO_PKGS)
 	cd frontend && npx eslint "src/**/*.{vue,ts,js}" && npm run typecheck
 
 smoke: ## 冒烟测试（构建 → 启动 → 断言 → 清理）
 	bash scripts/smoke.sh
 
+# ---- 帮开门（手机 H5 + Go 服务端 + 桌面客户端）----
+build-h5: ## 构建手机 H5 到 server/internal/webui/dist
+	cd h5 && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
+
+dev-server: ## 本地启动帮开门 Go 服务端（需先设置 BANG_SHARED_PASSWORD）
+	@test -n "$$BANG_SHARED_PASSWORD" || { echo "请先设置 BANG_SHARED_PASSWORD，例如：BANG_SHARED_PASSWORD=dev-pass make dev-server"; exit 1; }
+	go run ./server/cmd/server
+
+dev-h5: ## 本地启动手机 H5 开发服务（Vite 代理 /api 与 /ws 到 127.0.0.1:8080）
+	cd h5 && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run dev
+
+build-server: build-h5 ## 构建内嵌 H5 的单二进制服务端到 build/bin/bangkaimen-server
+	mkdir -p build/bin
+	go build -o build/bin/bangkaimen-server ./server/cmd/server
+
+test-server: ## 运行共享协议与服务端 Go 测试
+	go test ./pkg/... ./server/...
+
+smoke-door: ## 帮开门三端冒烟测试（构建 H5 + 服务端 → 启动 → 协议断言 → 清理）
+	bash scripts/smoke-door.sh
+
 package: ## 打包真安装包（make package os=windows|macos|linux [scope=user|machine]）
 	bash scripts/package.sh $(os) $(scope)
+
+brand-assets: ## 从 assets/brand/logo.svg 同步桌面图标/前端/H5/文档品牌资产
+	bash scripts/sync-brand-assets.sh
+
+smoke-brand: ## 品牌资产冒烟测试（母版同步 + 图标存在 + H5/桌面接线护栏）
+	bash scripts/smoke-brand.sh
 
 gen: ## 生成新模块（锚点注入 + 幂等）—— make gen name=<module>
 	bash scripts/gen.sh $(name)

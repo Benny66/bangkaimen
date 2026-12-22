@@ -1,13 +1,13 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 
-// 路由骨架：首页/设置为占位，具体内容由 example-module 填充。
+// 路由骨架：首页为帮开门主界面，设置页承载主题/数据与帮开门账号设置。
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    component: () => import('../views/Home.vue'),
-    meta: { title: '仪表盘' },
+    component: () => import('../views/DoorDashboard.vue'),
+    meta: { title: '帮开门' },
   },
   {
     path: '/settings',

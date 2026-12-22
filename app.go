@@ -20,6 +20,7 @@ import (
 	"bangkaimeng/internal/appinfo"
 	"bangkaimeng/internal/config"
 	"bangkaimeng/internal/dialog"
+	"bangkaimeng/internal/door"
 	"bangkaimeng/internal/event"
 	"bangkaimeng/internal/reveal"
 	"bangkaimeng/internal/service"
@@ -43,6 +44,10 @@ type App struct {
 	// notify 是官方通知服务实例（main.go 创建并注册进 Services，同包直接赋值）。
 	// 持有它而非每次现取：ServiceStartup 由框架回调，绑定方法只能靠这个引用触达。
 	notify *notifications.NotificationService
+	// door 是帮开门桌面客户端控制器（网络/WS/提醒编排全部在 internal/door 内）。
+	// 通过 ensureDoor 延迟创建：它依赖 notify 服务与 a.app，均晚于 NewApp 就绪。
+	door     *door.Controller
+	doorOnce sync.Once
 	// 快捷键的当前注册状态：shortcutAcc 是【已注册到系统】的快捷键串，
 	// 与 cfg.ShortcutToggleWindow（期望值）分开——注册失败时二者允许短暂不一致。
 	// 读写发生在绑定调用与 ServiceStartup 两个 goroutine，用互斥锁串行化。
@@ -71,6 +76,45 @@ func NewApp(svc *service.Service, cfg *config.Config) *App {
 // 【刻意不导出】：v3 绑定的是导出方法，导出它等于给前端开一个能换掉应用实例的 API。
 func (a *App) attach(app *application.App) {
 	a.app = app
+}
+
+// doorNotifier 把 internal/door 的 SystemNotifier 适配到 Wails 官方通知服务。
+type doorNotifier struct {
+	notify *notifications.NotificationService
+}
+
+func (n doorNotifier) Notify(title, body string) error {
+	if n.notify == nil {
+		return apperr.New(apperr.CodeInternal, "通知服务未注册")
+	}
+	opts := notifications.NotificationOptions{
+		ID:    fmt.Sprintf("door-%d", time.Now().UnixNano()),
+		Title: title,
+		Body:  body,
+	}
+	if err := n.notify.SendNotification(opts); err != nil {
+		return apperr.Wrap(err)
+	}
+	return nil
+}
+
+// ensureDoor 返回帮开门控制器单例（首次调用时组装外部依赖）。
+// 组合根在 ServiceStartup 启动它，绑定方法只做薄委托。
+func (a *App) ensureDoor() *door.Controller {
+	a.doorOnce.Do(func() {
+		a.door = door.NewController(a.cfg, door.Deps{
+			Emit: func(name string, data any) {
+				if a.app != nil {
+					a.app.Event.Emit(name, data)
+				}
+			},
+			Notify:       doorNotifier{notify: a.notify},
+			Restore:      a.restoreWindow,
+			Sound:        door.NewSystemSoundPlayer(),
+			LockDetector: door.NewSystemLockDetector(),
+		})
+	})
+	return a.door
 }
 
 // mainWindowName 是主窗口在 WindowManager 里的注册名（见 main.go 的 NewWithOptions）。
@@ -131,6 +175,11 @@ func (a *App) restoreWindow() {
 // 签名由框架约定（ctx + ServiceOptions），返回 error 会让启动中止——
 // 这就是 v2 的 OnStartup 没有的语义：起不来就明确失败，而不是带着半个状态继续跑。
 func (a *App) ServiceStartup(_ context.Context, _ application.ServiceOptions) error {
+	// 启动帮开门控制器（锁屏轮询、提醒定时器、已有令牌时自动连接）。
+	// 放在托盘之前：即使托盘启动失败，帮开门求助提醒也不应被跳过。
+	a.ensureDoor().Start()
+	slog.Info("帮开门桌面客户端已启动")
+
 	// 启动系统托盘。v2 时代 macOS 上是 no-op，v3 三平台都有（见 internal/tray 的说明）。
 	stop, err := tray.Start(a.app, tray.Options{
 		Icon:    trayIcon(),
@@ -173,18 +222,22 @@ func (a *App) ServiceStartup(_ context.Context, _ application.ServiceOptions) er
 // 框架保证：收到过 Startup 的服务必然收到 Shutdown（除非关闭过程 panic），
 // 且在 Options.OnShutdown 之后、按注册逆序调用。
 func (a *App) ServiceShutdown() error {
-	// 1. 停托盘
+	// 1. 关闭帮开门控制器（断开 WS、停提醒定时器与锁屏轮询）
+	if a.door != nil {
+		a.door.Close()
+	}
+	// 2. 停托盘
 	if a.trayStop != nil {
 		a.trayStop()
 	}
-	// 2. 采集窗口几何并落盘配置（一次 Save 同时写主题与窗口状态）
+	// 3. 采集窗口几何并落盘配置（一次 Save 同时写主题与窗口状态）
 	a.captureWindowGeometry()
 	if a.cfg != nil {
 		if err := a.cfg.Save(); err != nil {
 			slog.Error("保存配置失败", "err", err)
 		}
 	}
-	// 3. 关数据库
+	// 4. 关数据库
 	if err := a.svc.Close(); err != nil {
 		slog.Error("关闭数据库失败", "err", err)
 	}
@@ -552,6 +605,50 @@ func (a *App) RotateMCPToken() (string, error) {
 		return "", apperr.Wrap(err)
 	}
 	return token, nil
+}
+
+// ---------------------------------------------------------------------------
+// 绑定方法：帮开门桌面客户端（全部薄委托给 internal/door，不直接碰网络）
+// ---------------------------------------------------------------------------
+
+// DoorLogin 使用服务端地址、英文名与共用口令登录；口令仅用于本次请求，不落盘。
+func (a *App) DoorLogin(serverURL, englishName, password string) error {
+	return a.ensureDoor().Login(serverURL, englishName, password)
+}
+
+// DoorLogout 退出帮开门登录并断开连接。
+func (a *App) DoorLogout() error {
+	return a.ensureDoor().Logout()
+}
+
+// GetDoorState 返回帮开门客户端当前完整状态。
+func (a *App) GetDoorState() door.State {
+	return a.ensureDoor().GetState()
+}
+
+// DoorSetManualStatus 设置手动在线状态：auto / away / dnd。
+func (a *App) DoorSetManualStatus(status string) error {
+	return a.ensureDoor().SetManualStatus(status)
+}
+
+// DoorAcceptRequest 接单（我来开）。
+func (a *App) DoorAcceptRequest(id uint) error {
+	return a.ensureDoor().AcceptRequest(id)
+}
+
+// DoorOpenRequest 标记求助已开门。
+func (a *App) DoorOpenRequest(id uint) error {
+	return a.ensureDoor().OpenRequest(id)
+}
+
+// DoorSetNotifyPrefs 保存提示音与系统通知开关。
+func (a *App) DoorSetNotifyPrefs(sound, system bool) error {
+	return a.ensureDoor().SetNotifyPrefs(sound, system)
+}
+
+// DoorReconnect 手动重新建立 WebSocket 连接（例如被其他设备替换后接管）。
+func (a *App) DoorReconnect() error {
+	return a.ensureDoor().Reconnect()
 }
 
 // gen:bind

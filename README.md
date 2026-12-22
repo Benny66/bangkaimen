@@ -1,200 +1,264 @@
-# wails-bailer-starter
+<p align="center">
+  <img src="docs/images/logo.png" width="112" height="112" alt="帮开门 logo" />
+</p>
 
-基于 **Wails v2 (Go + Vue3)** 的桌面客户端脚手架基座，开箱即用、可反复复用。
+<h1 align="center">帮开门 · bangkaimen</h1>
 
-> **这是脚手架母版，不是可直接运行的项目。** 用它开发新项目，先执行实例化脚本生成干净项目。
+<p align="center">
+  <strong>同事在玻璃门外，喊一声就有人来开。</strong><br/>
+  手机 H5 发起求助 → Go 服务端实时转发 → 办公室同事桌面客户端响铃提醒、人工确认开门。
+</p>
 
-- 后端：Go + gorm + SQLite（纯 Go 驱动，跨平台交叉编译无 CGO 依赖）
-- 前端：Vue3 + Vite + Element Plus + Vue Router + Pinia
-- 设计系统：暗色优先的专业工具风，单主色派生全色阶
-- 运行时：单实例锁（含二次启动参数转发）、系统托盘（Windows/Linux/macOS，关闭窗口隐藏到托盘）、窗口几何记忆、
-  日志轮转、配置读写、原生对话框、崩溃落盘、数据目录可达、数据库导出
-- 可观测：Wails 日志接入 slog（前端日志同样落 `app.log`）、前端全局错误兜底、版本可追溯
-- 工程化：架构护栏（AST/ESLint/TS 类型）、依赖登记制、`make gen` 模块生成器、OpenSpec 治理
+<p align="center">
+  <img src="https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go&logoColor=white" alt="Go" />
+  <img src="https://img.shields.io/badge/Wails-v3.0.0--beta.23-DF0000" alt="Wails" />
+  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vue.js&logoColor=white" alt="Vue" />
+  <img src="https://img.shields.io/badge/SQLite-embedded-003B57?logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/WebSocket-realtime-010101?logo=socketdotio&logoColor=white" alt="WebSocket" />
+</p>
 
-## 实例化新项目
+## 界面预览
 
-```bash
-bash scripts/init.sh myapp    # 生成干净新项目（替换模块名 + 清空归档历史 + git init）
-cd ../myapp
-make dev                      # 启动开发态
+| 手机 H5 | 桌面客户端 |
+| --- | --- |
+| <img src="docs/images/mobile-h5.png" width="300" alt="手机 H5 主界面" /> | <img src="docs/images/desktop-client.png" width="300" alt="桌面客户端" /> |
+
+## 项目简介
+
+**帮开门（bangkaimen）** 是一个面向小团队的三端协同工具，解决没有门禁卡的同事进出玻璃门时需要喊人开门的场景：
+
+- **手机 H5**：门外同学用英文名 + 共用口令登录，一键喊全员或点名某位同事开门。
+- **Go 服务端**：单二进制部署，内嵌 H5，提供 REST API、WebSocket 实时广播、SQLite 持久化、头像资源与登录/求助限流。
+- **桌面客户端`bangkaimen`**：Wails v3 构建的 Windows / macOS 客户端，收到求助后响铃、发系统通知、恢复并置前窗口，由同事点「我来开 / 已开门」完成人工确认。
+
+三端共享 `pkg/protocol` 协议定义，桌面端与 H5 的协议镜像由架构护栏双向校验，避免前后端字段漂移。
+
+## 功能特性
+
+### 求助与提醒
+
+- **全员 / 点名求助**：H5 默认文案「我在门外，帮我开一下门」，消息最长 80 字；支持点名到具体成员。
+- **实时到达**：服务端通过 WebSocket 推送 `request.created` / `request.updated` 与在线状态变化。
+- **桌面强提醒**：收到匹配自己的求助后，非勿扰状态立即响铃、系统通知一次、恢复并置前主窗口，并每 10 秒重复响铃直到求助结束。
+- **状态闭环**：`pending → accepted → opened`，支持 `cancelled` / 自动 `expired`；重复操作幂等，终态拒绝再次操作。
+- **防打扰与防刷**：单用户同时只允许一条活跃求助；登录与创建求助按来源 IP 限流；求助默认 120 秒过期。
+- **历史记录**：最近 20 条、7 天清理；H5 与桌面端均可查看求助结果。
+
+### 身份、在线状态与头像
+
+- **共用口令 + 英文名**：无管理员、邀请码和成员审批，首次使用新英文名自动登记成员。
+- **口令不落盘**：桌面客户端仅保存令牌、英文名、服务器地址与通知偏好；H5 只在登录请求时携带口令。
+- **在线状态**：`at_desk`（可能在工位）、`away`（暂离/锁屏）、`dnd`（勿扰）、`offline`（桌面客户端未连接）；桌面端自动检测锁屏并支持手动切换状态。
+- **头像规则**：按 `<BANG_AVATAR_BASE_URL><小写英文名>.<BANG_AVATAR_EXT>` 拼接。例如基础路径
+  `https://avatars.example.com/photo/48/`、扩展名 `png`、英文名 `bennywen` → `https://avatars.example.com/photo/48/bennywen.png`。
+  头像加载失败自动回退为英文名首字母圆形头像，不阻塞登录与求助。
+
+### 品牌与跨端体验
+
+- 统一品牌标识：蓝色渐变圆角方块 + 白色门形 + 声波门铃弧线，母版位于 `assets/brand/logo.svg`。
+- 桌面端、手机 H5、应用图标（macOS `.icns` / Windows `.ico`）与文档展示图均由同一母版同步生成。
+- 桌面端界面已适配窄窗口与折叠侧栏；H5 支持移动端安全区、PWA manifest 与多尺寸图标。
+
+### 工程质量与可运维性
+
+- **单二进制服务端**：内嵌 H5 构建产物，无额外静态资源部署依赖；SQLite 使用纯 Go 驱动，交叉编译无 CGO 依赖。
+- **优雅退出**：服务端收到 `SIGTERM` 后停止接收连接、关闭 WebSocket 与数据库，退出码 0。
+- **可观测**：桌面端日志接入 `slog` 并轮转；服务端打印启动地址与运行日志且不输出口令。
+- **护栏与冒烟**：架构护栏（AST / ESLint / 类型检查 / 品牌资产同步）与三端协议冒烟脚本均纳入 `make` 命令。
+
+## 系统架构
+
+```mermaid
+flowchart LR
+  H5["手机 H5<br/>Vue 3 + Vite + TypeScript"]
+  Desktop["桌面客户端 bangkaimen<br/>Wails v3 + Vue 3"]
+  Server["Go 服务端<br/>REST / WebSocket / SQLite<br/>内嵌 H5 静态资源"]
+  Avatar["员工头像地址<br/>BANG_AVATAR_BASE_URL"]
+
+  H5 -->|"REST: 登录 / 求助 / 接单 / 取消"| Server
+  H5 <-->|"WebSocket /ws: snapshot / 实时事件"| Server
+  Desktop <-->|"WebSocket /ws: 鉴权 / client_state / 事件"| Server
+  Server -. "登录与快照返回 avatar_url" .-> H5
+  Server -. "登录与快照返回 avatar_url" .-> Desktop
+  H5 -. "加载头像" .-> Avatar
+  Desktop -. "加载头像" .-> Avatar
 ```
 
-```bash
-bash scripts/init.sh myapp com.mycompany   # 第二个参数可选：macOS bundle id 前缀
-```
-
-`init.sh` 会把母版的占位符全局替换为你的项目名（go.mod / import / wails.json / index.html / 生成器脚本），
-并生成 macOS 的 bundle id 前缀，最后清空母版的归档历史、保留能力基线。
-
-> **bundle id 默认是 `com.example.<项目名>`**——`com.example` 是 IANA 保留的示例域名，
-> 明显是占位符。发布前请换成你的公司域名（第二个参数，或直接改 `build/darwin/Info.plist`）。
-> 它是 macOS 识别应用的标识，多个产品共用会让登录项、权限授予、文件关联互相串味。
-
-## 环境准备
-
-| 依赖 | 版本 | 说明 |
-|---|---|---|
-| Go | ≥ 1.25 | `go version` 确认 |
-| Node | ≥ 20 | `node --version` 确认 |
-| Wails CLI | v2.15+ | `go install github.com/wailsapp/wails/v2/cmd/wails@latest` |
-| 平台依赖 | — | Windows 需 WebView2；Linux 需 `libgtk-3-dev libwebkit2gtk-4.1-dev` + 构建时带 `-tags webkit2_41`（见下「已知限制」） |
+服务端默认监听 `:8080`，生产环境通过 Caddy 等反向代理提供 HTTPS 与 WebSocket（`wss://`），只让服务端监听本机回环地址。
 
 ## 快速开始
 
+### 环境要求
+
+| 依赖 | 版本 | 用途 |
+| --- | --- | --- |
+| Go | ≥ 1.25 | 服务端、共享协议、桌面端 Go 侧与测试 |
+| Node.js / npm | Node ≥ 20 | 手机 H5 与桌面端 Vue 前端构建 |
+| Wails v3 CLI | `v3.0.0-beta.23` | 构建/运行桌面客户端（`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`） |
+| SQLite | 无需安装 | 使用纯 Go 实现，数据保存在 `BANG_DB` 指定文件 |
+| rsvg-convert | 仅改 logo 时需要 | `make brand-assets` 生成图标资源（macOS：`brew install librsvg`） |
+
+### 1. 克隆仓库
+
 ```bash
-make dev       # 启动开发态（含前端热更新）
-make build     # 编译当前平台产物
-make package   # 打包安装包
+git clone git@github.com:Benny66/bangkaimen.git
+cd bangkaimen
 ```
 
-> **首次 clone 后先跑 `make dev` / `make build` 再跑 `make test`**：根包（`main.go`）用
-> `//go:embed` 嵌入 `frontend/dist`，而该目录不入库。`make test` / `make lint` 会检测到
-> 缺失并直接告诉你修复命令（而不是抛一句难懂的 Go 编译错误）。
+### 2. 启动 Go 服务端（内嵌 H5）
 
-## 命令表
+```bash
+make build-server
+BANG_SHARED_PASSWORD='请替换为团队共用口令' \
+BANG_AVATAR_BASE_URL='https://avatars.example.com/photo/48/' \
+BANG_AVATAR_EXT='png' \
+./build/bin/bangkaimen-server
+```
+
+启动后浏览器访问 `http://127.0.0.1:8080` 即可打开手机 H5。服务端完整环境变量见下方[配置说明](#配置说明)，生产部署见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
+
+### 3. 构建或运行桌面客户端
+
+```bash
+# 开发态（wails3 dev，前端热更新 + 自动生成绑定）
+make dev
+
+# 构建当前平台产物
+make build
+# macOS：build/bin/bangkaimeng.app
+# Windows：build/bin/bangkaimeng.exe
+```
+
+首次打开桌面客户端会显示登录页：填写英文名、共用口令，服务器地址默认 `https://door.example.com`。本地联调时展开「服务器地址」改为 `http://127.0.0.1:8080` 即可。
+
+### 4. 前端开发服务（可选）
+
+```bash
+# 终端 1：启动 Go 服务端
+BANG_SHARED_PASSWORD='dev-pass' make dev-server
+
+# 终端 2：启动手机 H5 开发服务（Vite 代理 /api、/ws、/avatars）
+make dev-h5
+```
+
+## 配置说明
+
+服务端从环境变量读取配置，样例见 [`deploy/bangkaimen.env.example`](deploy/bangkaimen.env.example)，与 `server/internal/config` 中的定义逐项一致。
+
+| 变量 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `BANG_ADDR` | 否 | `:8080` | HTTP/WS 监听地址；经反向代理上线时建议 `127.0.0.1:8080` |
+| `BANG_DB` | 否 | `./data/bang.db` | SQLite 数据库文件路径；父目录自动创建 |
+| `BANG_SHARED_PASSWORD` | **是** | 无 | 团队共用口令；未设置或为空时服务端输出中文错误并以非 0 退出 |
+| `BANG_SESSION_TTL` | 否 | `720h` | 登录令牌有效期；允许范围 `1h`–`8760h` |
+| `BANG_REQUEST_TTL` | 否 | `120s` | 求助单有效期；允许范围 `30s`–`600s` |
+| `BANG_AVATAR_BASE_URL` | 否 | `/avatars/` | 头像 URL 基础路径；部署样例使用 `https://avatars.example.com/photo/48/`，`http(s)://` 只拼接下发、不挂载本地目录 |
+| `BANG_AVATAR_DIR` | 否 | `./avatars` | 本地头像目录；仅当 `BANG_AVATAR_BASE_URL` 为相对路径时生效 |
+| `BANG_AVATAR_EXT` | 否 | `png` | 头像扩展名；支持 `png`、`jpg`、`webp` 等小写扩展名 |
+
+> 本地头像模式下，`BANG_AVATAR_DIR` 中文件命名须符合 `^[a-z][a-z0-9_-]{1,23}\.[a-z0-9]{1,5}$`，例如 `kevin.png`、`benny.jpg`；目录访问与路径穿越一律返回 404。
+
+## 常用命令
 
 | 命令 | 作用 |
-|---|---|
-| `make dev` | 启动开发态（wails dev，前端热更新） |
-| `make build` | 编译当前平台产物（快速，.app 不封装 dmg） |
-| `make package` | 打包真安装包（`make package os=windows\|macos\|linux`） |
-| `make test` | 运行 Go 测试（含架构护栏） |
-| `make lint` | 静态检查（护栏 + go vet + ESLint） |
-| `make smoke` | 冒烟测试（构建 → 启动 → 断言 → 清理） |
-| `make gen name=<module>` | 生成新模块（锚点注入 + 幂等） |
+| --- | --- |
+| `make test` | 运行 Go 测试（共享协议、服务端、桌面端控制器、架构护栏） |
+| `make lint` | 静态检查：`gofmt` + 护栏/Go 单测 + `go vet` + ESLint + `vue-tsc` |
+| `make test-server` | 仅运行共享协议与服务端 Go 测试 |
+| `make build-h5` | 构建手机 H5 到 `server/internal/webui/dist` |
+| `make build-server` | 构建内嵌 H5 的服务端单二进制到 `build/bin/bangkaimen-server` |
+| `make dev-server` / `make dev-h5` | 本地启动 Go 服务端 / 手机 H5 开发服务 |
+| `make dev` / `make build` | 开发运行 / 构建当前平台桌面客户端 |
+| `make package os=macos\|windows\|linux` | 打包当前平台真安装包（macOS `.dmg` / Windows NSIS 安装器） |
+| `make smoke-door` | 三端协议冒烟测试（临时端口 / DB / 头像目录，覆盖登录、WS、求助状态机、限流与优雅退出） |
+| `make brand-assets` | 从 `assets/brand/logo.svg` 同步桌面图标、H5 图标、界面 SVG 与文档图 |
+| `make smoke-brand` | 品牌资产冒烟测试（母版同步、图标存在、H5/桌面接线护栏） |
 
-## 目录结构
+## 项目结构
 
-见 [`docs/map.md`](docs/map.md) —— 代码导航地图，AI 干活前先读它。
-
-核心分层：
-
+```text
+.
+├── assets/brand/logo.svg        # 品牌标识唯一母版（门 + 声波门铃）
+├── app.go                       # 桌面端 Wails 绑定方法（薄委托给 internal/door）
+├── internal/
+│   ├── door/                    # 桌面客户端控制器：WS、锁屏检测、提醒状态机、提示音
+│   ├── config/                  # 桌面配置读写（服务器地址/令牌/英文名/通知偏好）
+│   ├── appdir/                  # 桌面端数据目录（配置、日志、崩溃日志）
+│   ├── logging/                 # 桌面端日志与轮转
+│   ├── tray/                    # 系统托盘与窗口显隐
+│   ├── dialog/                  # 原生对话框
+│   └── guard/                   # 架构护栏（分层、依赖登记、前后端镜像、品牌资产等）
+├── frontend/                    # 桌面客户端 Vue 3 + Vite + TypeScript 前端
+│   └── src/components/BrandMark.vue
+├── h5/                          # 手机 H5（Vue 3 + Vite + TypeScript，输出到服务端 webui）
+│   ├── public/                  # favicon、apple-touch-icon、PWA manifest、192/512 图标
+│   └── src/                     # 登录/求助/成员/最近记录与 WS 客户端
+├── pkg/protocol/                # 三端共享协议（常量 / DTO / 错误码 / 头像 URL 拼接）
+├── server/
+│   ├── cmd/server/              # 服务端入口与真实服务端集成测试
+│   └── internal/
+│       ├── config/              # 环境变量读取与校验
+│       ├── auth/                # HMAC-SHA256 令牌、限流
+│       ├── store/               # SQLite 模型与原子状态迁移
+│       ├── hub/                 # WebSocket 连接表、在线状态聚合、求助路由
+│       ├── httpapi/             # REST、鉴权中间件、头像静态目录
+│       └── webui/               # 内嵌 H5 构建产物
+├── deploy/                      # systemd / Caddy / 环境变量部署样例
+├── docs/                        # 部署说明、代码导航地图与图片
+├── scripts/                     # 构建、打包、品牌同步、冒烟脚本
+├── openspec/                    # 规格与变更记录（bangkaimen-mvp / bangkaimen-logo）
+├── Makefile                     # 统一命令入口
+└── README.md
 ```
-app.go                     # 绑定方法（前端可调用的 Go 方法）
-internal/model/            # 数据模型 + AllModels() 注册表（唯一真相）
-internal/service/          # 业务服务层（CRUD 逻辑）
-internal/database/         # gorm + SQLite 连接、迁移
-internal/guard/            # 架构护栏（AST 断言，随 go test 跑）
-internal/appdir/           # 应用数据目录（数据库/配置/日志同处的唯一真相）
-internal/{config,logging,dialog,tray,crash,reveal}/  # 运行时服务
-frontend/src/lib/          # 管道契约前端侧（invoke / event / page）
-frontend/src/composables/  # 组合式函数（useEvent / usePagedList）
-frontend/src/styles/       # 设计令牌（tokens.css / theme.css）
-frontend/src/layouts/      # 应用壳（侧栏 + 标题栏）
-frontend/src/views/        # 页面
-_example/                  # 黄金范例模板（make gen 的母版）
-scripts/gen.sh             # 模块生成器
-```
 
-## 生成新模块
+更细的代码导航见 [`docs/map.md`](docs/map.md)。
+
+## 测试与验收
 
 ```bash
-make gen name=asset
+# 静态检查 + 全量 Go 测试 + 前端类型/ESLint 检查
+make test
+make lint
+
+# 三端协议冒烟（真实服务端二进制 + Node WebSocket/fetch 断言）
+make smoke-door
+
+# 品牌资产同步与接线护栏
+make smoke-brand
+
+# 桌面端控制器/服务端并发测试
+go test -race ./pkg/... ./server/... ./internal/door/...
 ```
 
-从 `_example/` 模板生成四段：model + service + 绑定方法 + 前端页面，并自动注入到 `AllModels()`、`app.go`、路由、菜单。生成后填 `// TODO` 处业务逻辑，再 `make dev` 重新生成 bindings。
+当前自动化验收覆盖：
 
-## 换肤（设计系统）
+- **逻辑层**：共享协议、服务端鉴权/限流/存储/Hub/HTTP API、桌面端控制器、真实服务端 + 控制器联调、品牌资产护栏。
+- **三端联调**：`scripts/smoke-door.sh` 覆盖健康检查、错口令、成员登录、头像 404/200、WS 鉴权与 4001、桌面替换 4002、在线状态广播、点名/全员求助、接单/开门/取消/过期、权限 403、重复请求 409、无在线成员 409 以及 SIGTERM 优雅退出。
+- **界面走查**：桌面端在 mock Wails 运行时下覆盖登录、主界面、设置、折叠侧栏、勿扰与重连提示；手机 H5 覆盖登录、顶栏品牌、成员与求助列表、窄屏无横向滚动。
 
-专业工具风，暗色优先。换肤只需改 `frontend/src/styles/tokens.css` 里**品牌区**的主色，其余颜色全部由主色自动派生，禁硬编码 hex 色值（ESLint 护栏强制）。
+待人工确认项：Windows 真实锁屏检测与系统通知、macOS 实际响铃/通知权限/Dock 图标缓存、手机微信内置浏览器 H5、真实域名 `door.example.com` 的 DNS/TLS/WSS 上线。
 
-logo 在 `build/appicon.png`（前端资源与托盘图标共用）。
+## 部署
 
-> 品牌名/模块名已占位符化为 `bangkaimeng`，通过 `scripts/init.sh` 实例化时全局替换，无需手改。
+生产环境推荐使用单二进制 + systemd + Caddy：
 
-## 架构护栏
+1. 按 [`deploy/bangkaimen.env.example`](deploy/bangkaimen.env.example) 准备 `/etc/bangkaimen/bangkaimen.env`（权限 `600`，不要提交真实口令）。
+2. 使用 [`deploy/bangkaimen.service`](deploy/bangkaimen.service) 以独立用户运行服务端。
+3. 使用 [`deploy/Caddyfile`](deploy/Caddyfile) 将 `door.example.com` 反代到 `127.0.0.1:8080`，自动签发 HTTPS 证书并透传 WebSocket。
+4. 通过 HTTPS 访问 H5，确认 `wss://door.example.com/ws` 可连接；桌面端服务器地址保持默认 `https://door.example.com`。
 
-本基座把"约定"编译成"会红的检查"（详见 `AGENTS.md`）：
+完整步骤、环境变量、数据库备份、头像规则与常见问题见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
 
-- **分层越界**：`app.go` 不直接 import gorm/database（经 service）；model 是叶子。
-- **模型注册双向校验**：带 `BaseModel` 的结构体必须登记进 `AllModels()`。
-- **依赖登记制**：新增依赖必须登记 `deps.yaml`（双向校验）。
-- **前端 import 安全**：渲染层禁 import node 能力；禁硬编码色值。
-- **前端镜像一致性**：错误码/事件动作/页大小/应用事件四处前端镜像必须与 Go 单一真相
-  逐项相等（`internal/guard/parity_test.go`，双向校验）。
-- **接线不静默缺失**：`options.App.Logger` 必须接线、版本注入目标必须真实存在
-  （`internal/guard/wiring_test.go`）——这类问题漏了没有任何症状。
-- **类型检查**：`make lint` 含 `vue-tsc`（开发态 vite 不做类型检查，缺了这步会漂到打包才炸）。
+## 安全说明
 
-护栏"感知自己瞎了"：解析到 0 个结果会 Fatal，而非静默放行。
+- **共用口令即全团队凭证**：系统没有管理员和成员审批，请将口令作为团队共享密钥管理；疑似泄露或成员离开时立即修改 `BANG_SHARED_PASSWORD` 并重启服务端，旧令牌会全部失效。
+- **必须使用 HTTPS**：口令只在登录请求中传输；桌面端不保存口令，H5 不把口令写入 `localStorage`。
+- **令牌机制**：服务端签发 HMAC-SHA256 无状态令牌，密钥由口令派生；令牌包含成员 ID、英文名与过期时间。
+- **只做提醒，不接门禁硬件**：开门动作始终由办公室同事人工完成，系统不控制门锁。
+- 仓库中的部署样例只包含占位口令，请勿提交真实口令、令牌或生产数据库。
 
-## Windows WebView2 部署
+## 文档
 
-Windows 端依赖 WebView2 运行时。大多数 Win10/11 已预装；若未安装，Wails 会在启动时引导安装（在线）。离线环境见 [Microsoft WebView2 部署文档](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)。
-
-## 打包与发布
-
-```bash
-make package                          # 打包当前平台真安装包
-make package os=windows               # 交叉编译 Windows .exe 安装器（默认 scope=user）
-make package os=windows scope=machine # 装到 Program Files（需管理员）
-make package os=macos                 # 仅 mac 上可用（Wails 不支持交叉编译 mac）
-make package os=linux                 # 仅 linux 上可用（Wails 不支持交叉编译 linux）；未在 CI 验证
-```
-
-- **产物位置**：`build/bin/`。
-
-- **macOS 安装**：产出 `.dmg`，内含 `MyApp.app` + `Applications` 软链 + 拖拽引导（背景图/箭头）。
-  用户**拖拽 app 到 Applications** 即完成安装。macOS 没有"安装"动作——`.app` 本身就是完整应用。
-  - **背景图**：由 `build/darwin/dmg-background.tpl.png`（纯底模板）在打包时**合成**——
-    叠上当前应用名与拖拽箭头。要换底色/留白，替换该模板即可；箭头由 `scripts/compose-dmg-bg.sh`
-    按图标锚点绘制（与 Finder 图标同一坐标系），**不要**把箭头画进模板，否则会与合成箭头重叠。
-  - **美化校验**：打包结束会打印 `✓ 美化已生效` 或 `⚠ 降级产物（无美化）`——后者表示本机
-    无 GUI 会话（如 SSH/CI）或 Finder 不可用，dmg 仍可用只是没美化。CI 若要求必须美化成功，
-    设 `STRICT_POLISH=1`（降级时按构建失败处理）。
-
-- **Windows 安装**：产出 NSIS `.exe` 安装器（需 `makensis`，见下），**双击走安装向导**即装好。
-  - `scope=user`（默认）：装到 `%LOCALAPPDATA%\Programs`，**免管理员**，适合分发给普通员工。
-  - `scope=machine`：装到 `Program Files`，需管理员权限，适合 IT 统一部署。
-  - 无 `makensis` 时降级为裸 exe（非安装器），脚本会提示安装方式（macOS: `brew install makensis`；Windows: 装 [NSIS](https://nsis.sourceforge.io/)）。
-
-- **版本号单一真相**：`wails.json` 的 `info.productVersion`。wails 用它渲染
-  macOS `Info.plist`、Windows exe 版本资源与 NSIS 注册表；`scripts/build.sh` 把同一个值
-  经 `-ldflags` 注入应用内（`app.log` 首行 / `GetAppInfo`）。**四处同源**，发布时用
-  `bash scripts/release.sh <version>` 更新它。
-  - 所有构建都走 `scripts/build.sh`（`make build` 亦然），它是唯一的版本注入点；
-    macOS 构建后会回读产物 `Info.plist` 校验版本真的生效。
-- **母版防呆**：含占位符时拒绝打包，需先 `scripts/init.sh` 实例化。
-- CI：`.github/workflows/build.yml` 在 push/PR 时自动跑
-  **静态检查**（`make test` / `make lint`，ubuntu）+ **macOS/Windows 编译**（产物上传为 artifact）
-  + **生成器端到端验证**（`make verify-gen`，macos 腿）。
-  Linux 的 Go 层覆盖由静态检查腿承担；Linux **产物编译不在矩阵内**（理由见下「已知限制」）。
-- **自动发布（推荐）**：打 tag 即自动出 Release——
-  ```bash
-  git tag v0.1.0 && git push origin v0.1.0
-  ```
-  `.github/workflows/release.yml` 会先跑静态检查，再由 macOS / Windows 两条腿分别打包
-  （dmg / NSIS 安装器），最后创建 Release 并附上产物；变更说明由 GitHub 按提交自动生成。
-  - 版本号取自 tag（去掉 `v` 前缀），写进 `wails.json` 的 `info.productVersion` 后
-    由既有链路派生到产物与应用内——与本地发布共用 `scripts/set-version.sh`
-  - **打 tag 前先把版本号提交进仓库**（`bash scripts/set-version.sh 1.0.0` 并提交），
-    否则仓库状态停留在旧版本、本地构建的产物与已发布的版本对不上
-  - **母版仓库本身也能打 tag**：检测到占位符就跳过打包，Release 仍会创建（只含源码归档）
-- 版本号管理：`scripts/release.sh <version>`（本地发布：写版本 + 三平台打包 + release 说明，
-  适合无网/离线场景；产物需自行上传）。
-
-## 已知限制
-
-- **托盘失败时关闭即退出**：三平台（含 macOS）关闭窗口 = 隐藏到托盘，进程驻留；经托盘菜单
-  「显示」、双击托盘图标、macOS 点 Dock 图标或再次启动应用（单实例唤起）恢复。若系统托盘
-  **未能启动**，关闭按钮则真正关闭并退出应用——不会留下看不见也点不到的无窗口进程。
-  （v2 时代 macOS 无托盘、关闭即退出；v3 起 macOS 有真托盘，该限制已消除。）
-- **无 headless 模式**：冒烟测试定位为本地验证，CI 只编译不启动 GUI。
-- **Linux 产物编译不在 CI 验证范围内**：Wails 在 Linux 上按 **webkit2gtk 版本**做 cgo 链接
-  ——默认找 `webkit2gtk-4.0`，而 Ubuntu 24.04+ / Debian 13+ 只提供 4.1，必须带
-  `-tags webkit2_41` 才切得过去。这是「取决于 runner 镜像装了什么包」的环境耦合，
-  维护成本高于收益，故编译矩阵只保留 macOS / Windows。
-  `make package os=linux` 仍可用（脚本已带该标签，但本地需自行确认），**无 CI 背书**；
-  Linux 的 Go 层行为（测试/护栏/生成器端到端）仍由 CI 的 ubuntu 静态检查腿覆盖。
-- **窗口位置不持久化**：只记住尺寸与最大化。Wails v2 没有创建期位置选项，运行期设置与
-  窗口显示存在竞态（会看到跳动），且需屏幕边界夹取，否则窗口可能还原到已拔掉的显示器上
-  （详见 `openspec/changes/runtime-pipeline/design.md` D1）。
-- **版本号只认数字点分格式（如 `0.1.0`）**：Windows 的 NSIS `VIProductVersion` 不接受
-  非数字版本（如 `v1.2.3` 的 `v` 前缀、git 短哈希），`build.sh` / `release.sh` 会提前拒绝。
-  追溯性由构建期注入的提交号承担（`GetAppInfo().commit` 与日志）。
-- **裸 `go build -tags production` 在 macOS 上链接失败**：Wails 需要 `CGO_LDFLAGS` 注入
-  `-framework UniformTypeIdentifiers`，`wails build` 会自动加而裸 `go build` 不会。
-  这是 Wails 的既有行为，不是本仓问题；用 `make build` / `make package` 即可。
-- **dmg 挂载卷不在 Finder 侧栏**：Finder 默认不显示已挂载的卷，且脚本无法替用户改 Finder 偏好。
-  用户误关 dmg 窗口后，再次双击 `.dmg` 即可重新打开挂载卷（不会重复挂载）。
+- [帮开门部署与使用说明](docs/帮开门部署.md)
+- [代码导航地图](docs/map.md)
+- [OpenSpec 规格与变更](openspec/)

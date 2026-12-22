@@ -11,7 +11,12 @@
 | `AGENTS.md` | 跨端通用铁律 |
 | `CLAUDE.md` | Go 域规范 |
 | `frontend/CLAUDE.md` | Vue 域规范 |
-| `Makefile` | 统一命令入口 |
+| `Makefile` | 统一命令入口（含 `build-h5`/`dev-server`/`dev-h5`/`build-server`/`test-server`/`smoke-door`/`brand-assets`/`smoke-brand`） |
+| `pkg/protocol/` | 帮开门三端共享协议（常量 / DTO / 错误码 / 头像 URL 拼接，唯一真相） |
+| `server/` | 帮开门 Go 服务端（REST + WebSocket + SQLite + 内嵌 H5 + 头像静态目录） |
+| `h5/` | 帮开门手机 H5（Vue3 + Vite + TS，构建输出到 `server/internal/webui/dist`） |
+| `deploy/` | 帮开门部署样例（env、systemd、Caddyfile） |
+| `assets/brand/` | 品牌标识唯一母版 `logo.svg`（门 + 声波门铃） |
 | `wails.json` | wails 打包/构建配置 |
 | `deps.yaml` | 依赖登记清单（依赖唯一真相，护栏双向校验） |
 
@@ -24,7 +29,8 @@
 | `internal/service/` | 业务服务层（绑定方法经此访问数据库） |
 | `internal/appdir/` | **单一真相**：应用数据目录（数据库/配置/日志/崩溃日志同目录） |
 | `internal/appinfo/` | 版本/平台/关键路径（版本注入目标见 `scripts/package.sh`） |
-| `internal/config/` | `config.json` 读写（主题 + 窗口几何） |
+| `internal/config/` | `config.json` 读写（主题、窗口几何、帮开门服务器地址/令牌/英文名/手动状态/通知偏好；不存口令） |
+| `internal/door/` | 帮开门桌面客户端控制器：WS 客户端、锁屏检测、提醒编排、内嵌提示音与提醒状态机 |
 | `internal/logging/` | 日志初始化（文件轮转 + 分级）+ Wails logger 适配器 |
 | `internal/dialog/` | 原生对话框封装 |
 | `internal/reveal/` | 在系统文件管理器中打开目录（跨平台） |
@@ -51,6 +57,11 @@
 | `lib/page.ts` | **契约**：分页协议前端镜像（类型 / 页大小常量） |
 | `lib/app.ts` | **契约**：应用级事件（`onSecondInstance`）与启动参数 |
 | `lib/log.ts` | **契约**：前端日志出口 + 全局错误兜底（唯一正确出口） |
+| `lib/door.ts` | 帮开门前端事件/类型镜像、成员排序、状态与求助文案 |
+| `stores/door.ts` | 帮开门 Pinia 状态（绑定调用 + Wails 事件订阅） |
+| `views/DoorDashboard.vue`、`views/DoorLogin.vue` | 帮开门主界面与登录页 |
+| `components/DoorAvatar.vue`、`DoorAlertBanner.vue`、`DoorSettingsPanel.vue` | 帮开门头像兜底、顶部求助横幅、设置页面板 |
+| `components/BrandMark.vue` | 帮开门品牌标识（引用派生 `assets/logo.svg`） |
 | `composables/` | 组合式函数（`useEvent` 自动解绑、`usePagedList` 列表加载） |
 | `styles/` | 设计令牌与主题（tokens / theme / element 覆盖） |
 | `views/` | 页面（`make gen` 生成的模块页面落在此处） |
@@ -67,7 +78,10 @@
 | `scripts/verify-gen.sh` | 生成器端到端验证（`make verify-gen`） |
 | `scripts/package.sh` | 打包（dmg / NSIS 安装器） |
 | `scripts/release.sh` | 版本号 + 打包 + release 说明 |
-| `scripts/smoke.sh` | 冒烟测试（构建 → 启动 → 断言 → 清理） |
+| `scripts/smoke.sh` | 桌面端冒烟测试（构建 → 启动 → 断言 → 清理） |
+| `scripts/smoke-door.sh` | 帮开门三端冒烟测试（H5 + 服务端临时实例 → 协议断言 → 清理） |
+| `scripts/sync-brand-assets.sh` | 品牌资产同步：母版 → appicon/icns/ico、前端/H5 SVG、H5 图标、文档图 |
+| `scripts/smoke-brand.sh` | 品牌资产冒烟测试（母版同步、图标存在、页面接线护栏） |
 | `build/darwin/` | macOS 打包资源（Info.plist、dmg 背景模板） |
 | `build/windows/` | Windows 打包资源（manifest、NSIS 脚本） |
 
@@ -75,8 +89,25 @@
 
 | 路径 | 内容 |
 |---|---|
-| `frontend/wailsjs/` | wails 自动生成的 Go↔TS 绑定，由 `make dev` / `make build` 重新生成 |
+| `frontend/bindings/` | wails v3 自动生成的 Go↔TS 绑定，由 `wails3 generate bindings` 重新生成 |
 | `frontend/dist/` | 前端构建产物 |
+| `frontend/src/assets/logo.svg`、`h5/src/assets/logo.svg`、`h5/public/favicon.svg` | 母版派生 SVG（`make brand-assets` 同步，勿手改） |
+
+## 帮开门服务端与 H5（`server/`、`h5/`）
+
+| 路径 | 内容 |
+|---|---|
+| `server/cmd/server/main.go` | 服务端入口：装配 config / store / auth / hub / httpapi / webui 并优雅退出 |
+| `server/internal/config/` | 环境变量读取与校验（`BANG_*`） |
+| `server/internal/auth/` | HMAC-SHA256 令牌、共用口令常量时间比较、登录限流 |
+| `server/internal/store/` | SQLite 表与原子状态迁移 |
+| `server/internal/hub/` | WebSocket 连接表、在线状态聚合、求助路由与过期广播 |
+| `server/internal/httpapi/` | REST 路由、鉴权中间件、头像静态目录与统一错误信封 |
+| `server/internal/webui/` | 内嵌 H5 构建产物（`//go:embed all:dist`） |
+| `h5/src/App.vue` | 手机 H5 主界面（登录、成员、求助） |
+| `h5/src/protocol.ts` | 协议常量/枚举 TS 镜像（与 `pkg/protocol` 由测试双向校验） |
+| `h5/public/` | H5 favicon、apple-touch-icon、PWA manifest 与 192/512 图标（由 `make brand-assets` 同步） |
+| `h5/src/lib/{api,ws,display}.ts` | H5 REST/WS 客户端与展示辅助 |
 
 ## 规约与规格
 
@@ -85,4 +116,5 @@
 | `openspec/specs/` | 能力规格基线（唯一真相） |
 | `openspec/changes/` | 进行中的变更提案 |
 | `docs/代码规范.md` | 命名与管道契约的编码约定 |
+| `docs/帮开门部署.md` | 帮开门架构、构建、环境变量、头像、口令边界与上线运维 |
 | `docs/脚手架搭建经验.md` | 基座方法论（从零搭新基座时读） |

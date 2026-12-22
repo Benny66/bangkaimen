@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"bangkaimeng/internal/appdir"
@@ -126,5 +127,93 @@ func TestSaveUsesSnakeCaseTags(t *testing.T) {
 		if _, ok := raw[key]; !ok {
 			t.Errorf("落盘 JSON 缺少字段 %q（应为 snake_case，实际键: %v）", key, raw)
 		}
+	}
+}
+
+// TestDoorConfigDefaults 帮开门默认配置：默认服务端地址、手动状态 auto、通知开关默认开启。
+func TestDoorConfigDefaults(t *testing.T) {
+	cfg := Default()
+	if cfg.DoorServerURL != "https://door.example.com" {
+		t.Errorf("DoorServerURL = %q，期望默认 https://door.example.com", cfg.DoorServerURL)
+	}
+	if cfg.DoorManualStatus != "auto" {
+		t.Errorf("DoorManualStatus = %q，期望 auto", cfg.DoorManualStatus)
+	}
+	if !cfg.DoorNotifySound || !cfg.DoorNotifySystem {
+		t.Errorf("通知开关默认应为 true，实际 sound=%v system=%v", cfg.DoorNotifySound, cfg.DoorNotifySystem)
+	}
+}
+
+// TestDoorConfigOldFileKeepsDefaults 旧配置（无 door_* 字段）加载后仍拿到默认值，
+// 尤其是 bool 默认开启不能被零值 false 覆盖。
+func TestDoorConfigOldFileKeepsDefaults(t *testing.T) {
+	isolateHome(t)
+	path, err := appdir.File("doorold", "config.json")
+	if err != nil {
+		t.Fatalf("appdir.File 失败: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(`{"theme":"dark"}`), 0o644); err != nil {
+		t.Fatalf("写入旧配置失败: %v", err)
+	}
+	cfg, err := Load("doorold")
+	if err != nil {
+		t.Fatalf("Load 失败: %v", err)
+	}
+	if cfg.Theme != "dark" {
+		t.Errorf("theme = %q，期望 dark", cfg.Theme)
+	}
+	if cfg.DoorServerURL != "https://door.example.com" || cfg.DoorManualStatus != "auto" {
+		t.Errorf("door 默认值丢失: url=%q manual=%q", cfg.DoorServerURL, cfg.DoorManualStatus)
+	}
+	if !cfg.DoorNotifySound || !cfg.DoorNotifySystem {
+		t.Error("旧配置加载后通知开关应保持默认 true")
+	}
+}
+
+// TestDoorConfigSaveSnakeCaseAndNoPassword 帮开门字段落盘为 snake_case，且不含口令字段。
+func TestDoorConfigSaveSnakeCaseAndNoPassword(t *testing.T) {
+	isolateHome(t)
+	cfg, err := Load("doorsave")
+	if err != nil {
+		t.Fatalf("Load 失败: %v", err)
+	}
+	cfg.DoorServerURL = "http://127.0.0.1:8080/"
+	cfg.DoorToken = "test-token"
+	cfg.DoorEnglishName = "benny"
+	cfg.DoorManualStatus = "dnd"
+	cfg.DoorNotifySound = false
+	cfg.DoorNotifySystem = false
+	if err := cfg.Save(); err != nil {
+		t.Fatalf("Save 失败: %v", err)
+	}
+	path, _ := appdir.File("doorsave", "config.json")
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		t.Fatalf("读取配置失败: %v", err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatalf("解析配置失败: %v", err)
+	}
+	for _, key := range []string{
+		"door_server_url", "door_token", "door_english_name",
+		"door_manual_status", "door_notify_sound", "door_notify_system",
+	} {
+		if _, ok := raw[key]; !ok {
+			t.Errorf("落盘 JSON 缺少字段 %q", key)
+		}
+	}
+	for key := range raw {
+		if strings.Contains(strings.ToLower(key), "password") || key == "door_shared_password" {
+			t.Errorf("配置 JSON 不应包含口令字段: %q", key)
+		}
+	}
+	reloaded, err := Load("doorsave")
+	if err != nil {
+		t.Fatalf("重新 Load 失败: %v", err)
+	}
+	if reloaded.DoorToken != "test-token" || reloaded.DoorEnglishName != "benny" ||
+		reloaded.DoorManualStatus != "dnd" || reloaded.DoorNotifySound || reloaded.DoorNotifySystem {
+		t.Errorf("door 配置回读不一致: %+v", reloaded)
 	}
 }

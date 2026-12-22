@@ -28,6 +28,10 @@ go:
     version: v2.2.1
     reason: 日志按大小轮转（MaxSize + MaxBackups），避免日志文件无限增长。
 
+  - module: github.com/coder/websocket
+    version: v1.8.14
+    reason: 帮开门服务端与桌面客户端共用的 WebSocket 实现（原本已随 Wails 间接引入，本次提升为直接依赖），提供上下文感知的读写与关闭码控制。
+
 # ---- 前端直接依赖（package.json 的 dependencies） ----
 frontend:
   - package: vue

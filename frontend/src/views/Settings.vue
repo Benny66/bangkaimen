@@ -25,6 +25,7 @@ import {
 } from '../../bindings/bangkaimeng/app.js'
 import { invoke, type AppError } from '../lib/invoke'
 import { logError, logInfo } from '../lib/log'
+import DoorSettingsPanel from '../components/DoorSettingsPanel.vue'
 
 // 设置页：主题三档 + 数据目录/备份恢复 + 通知/自启/快捷键/MCP token。
 // 演示三件事：响应式状态落盘、原生目录能力、绑定方法的组合调用（选路径 → 导出）。
@@ -219,6 +220,8 @@ onMounted(async () => {
   <section class="page">
     <h1 class="page__title">设置</h1>
 
+    <DoorSettingsPanel />
+
     <div class="setting">
       <span class="setting__label">主题</span>
       <button
@@ -320,6 +323,7 @@ onMounted(async () => {
 .setting {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
@@ -329,7 +333,8 @@ onMounted(async () => {
   color: var(--text-2);
 }
 .setting__path {
-  max-width: 420px;
+  max-width: min(420px, 100%);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -365,6 +370,8 @@ onMounted(async () => {
 }
 .setting__input {
   width: 260px;
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid var(--border-subtle);
   background: var(--bg-base);
   color: var(--text-1);

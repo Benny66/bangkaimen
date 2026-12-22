@@ -2,14 +2,21 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import TitleBar from '../components/TitleBar.vue'
+import DoorAlertBanner from '../components/DoorAlertBanner.vue'
+import BrandMark from '../components/BrandMark.vue'
 import { useAppStore } from '../stores/app'
+import { useDoorStore } from '../stores/door'
 
 const store = useAppStore()
+const door = useDoorStore()
 const route = useRoute()
 
-// 侧栏菜单项（占位，后续模块可扩展）
+// 帮开门状态在应用壳初始化一次：全局提醒横幅与各页面共用同一份 Pinia 状态。
+door.init()
+
+// 侧栏菜单项
 const menuItems = [
-  { path: '/', label: '仪表盘', icon: '◈' },
+  { path: '/', label: '帮开门', icon: '🚪' },
   { path: '/settings', label: '设置', icon: '⚙' },
   // gen:menu
 ]
@@ -32,7 +39,10 @@ const collapsed = computed(() => store.sidebarCollapsed)
             :class="{ 'sidebar__item--active': route.path === item.path }"
             :title="item.label"
           >
-            <span class="sidebar__icon">{{ item.icon }}</span>
+            <span class="sidebar__icon">
+              <BrandMark v-if="item.path === '/'" :size="20" alt="" />
+              <template v-else>{{ item.icon }}</template>
+            </span>
             <span v-if="!collapsed" class="sidebar__label">{{ item.label }}</span>
           </router-link>
         </nav>
@@ -43,6 +53,7 @@ const collapsed = computed(() => store.sidebarCollapsed)
       </aside>
 
       <main class="content">
+        <DoorAlertBanner />
         <transition name="fade" mode="out-in">
           <router-view :key="route.path" />
         </transition>
@@ -115,6 +126,10 @@ const collapsed = computed(() => store.sidebarCollapsed)
 .sidebar__icon {
   flex: none;
   width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
 }
 
