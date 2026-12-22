@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=bangkaimeng
+Comment=bangkaimeng desktop application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/bangkaimeng %u
+Terminal=false
+Type=Application
+Icon=bangkaimeng
+Categories=Utility;
+StartupWMClass=bangkaimeng
+
+ 
