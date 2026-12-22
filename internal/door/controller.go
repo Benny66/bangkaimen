@@ -1226,17 +1226,13 @@ func defaultHTTPErrorMessage(status int) string {
 }
 
 func normalizeServerURL(raw string) string {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		s = protocol.DefaultServerURL
-	}
-	return strings.TrimRight(s, "/")
+	return strings.TrimRight(strings.TrimSpace(raw), "/")
 }
 
 func normalizeAndValidateServerURL(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		s = protocol.DefaultServerURL
+		return "", errors.New("请输入服务器地址")
 	}
 	u, err := url.Parse(s)
 	if err != nil || u.Host == "" {

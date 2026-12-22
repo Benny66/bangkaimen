@@ -130,11 +130,11 @@ func TestSaveUsesSnakeCaseTags(t *testing.T) {
 	}
 }
 
-// TestDoorConfigDefaults 帮开门默认配置：默认服务端地址、手动状态 auto、通知开关默认开启。
+// TestDoorConfigDefaults 帮开门默认配置：服务端地址默认留空（不内置具体域名）、手动状态 auto、通知开关默认开启。
 func TestDoorConfigDefaults(t *testing.T) {
 	cfg := Default()
-	if cfg.DoorServerURL != "https://door.example.com" {
-		t.Errorf("DoorServerURL = %q，期望默认 https://door.example.com", cfg.DoorServerURL)
+	if cfg.DoorServerURL != "" {
+		t.Errorf("DoorServerURL = %q，期望默认留空", cfg.DoorServerURL)
 	}
 	if cfg.DoorManualStatus != "auto" {
 		t.Errorf("DoorManualStatus = %q，期望 auto", cfg.DoorManualStatus)
@@ -162,7 +162,7 @@ func TestDoorConfigOldFileKeepsDefaults(t *testing.T) {
 	if cfg.Theme != "dark" {
 		t.Errorf("theme = %q，期望 dark", cfg.Theme)
 	}
-	if cfg.DoorServerURL != "https://door.example.com" || cfg.DoorManualStatus != "auto" {
+	if cfg.DoorServerURL != "" || cfg.DoorManualStatus != "auto" {
 		t.Errorf("door 默认值丢失: url=%q manual=%q", cfg.DoorServerURL, cfg.DoorManualStatus)
 	}
 	if !cfg.DoorNotifySound || !cfg.DoorNotifySystem {

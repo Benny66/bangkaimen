@@ -127,7 +127,7 @@ make build
 # Windows：build/bin/bangkaimeng.exe
 ```
 
-首次打开桌面客户端会显示登录页：填写英文名、共用口令，服务器地址默认 `https://door.example.com`。本地联调时展开「服务器地址」改为 `http://127.0.0.1:8080` 即可。
+首次打开桌面客户端会显示登录页：填写英文名、共用口令与服务端地址（客户端不内置具体部署域名）。本地联调时服务器地址填 `http://127.0.0.1:8080` 即可。
 
 ### 4. 前端开发服务（可选）
 
@@ -284,7 +284,7 @@ go test -race ./pkg/... ./server/... ./internal/door/...
 1. 按 [`deploy/config.yaml.example`](deploy/config.yaml.example) 准备 `/etc/bangkaimen/config.yaml`（属主 `bangkaimen`、权限 `600`，不要提交真实口令）。
 2. 使用 [`deploy/bangkaimen.service`](deploy/bangkaimen.service) 以独立用户运行服务端（通过 `-config /etc/bangkaimen/config.yaml` 读取配置）。
 3. 使用 [`deploy/Caddyfile`](deploy/Caddyfile) 将 `door.example.com` 反代到 `127.0.0.1:8080`，自动签发 HTTPS 证书并透传 WebSocket。
-4. 通过 HTTPS 访问 H5，确认 `wss://door.example.com/ws` 可连接；桌面端服务器地址保持默认 `https://door.example.com`。
+4. 通过 HTTPS 访问 H5，确认 `wss://door.example.com/ws` 可连接；桌面端登录时服务器地址填写你的 HTTPS 域名。
 
 完整步骤、配置项、数据库备份、头像规则与常见问题见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
 

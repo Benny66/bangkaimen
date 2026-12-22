@@ -88,7 +88,6 @@ export const PROTOCOL = {
   DEFAULT_REQUEST_TEXT: '我在门外，帮我开一下门',
   DEFAULT_AVATAR_BASE: '/avatars/',
   DEFAULT_AVATAR_EXT: 'png',
-  DEFAULT_SERVER_URL: 'https://door.example.com',
 } as const
 
 export type ClientRole = (typeof PROTOCOL)['CLIENT_H5' | 'CLIENT_DESKTOP']

@@ -1,6 +1,6 @@
 # /etc/caddy/Caddyfile
 # Caddy 自动申请/续期 HTTPS 证书，并默认转发 WebSocket 升级头。
-# 把 door.example.com 的 A/AAAA 解析到本机公网 IP 后，确认 80/443 已放行。
+# 将 door.example.com 替换为你的实际域名，把 A/AAAA 解析到本机公网 IP，并确认 80/443 已放行。
 door.example.com {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8080

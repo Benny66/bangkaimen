@@ -143,7 +143,6 @@ const (
 	DefaultRequestText  = "我在门外，帮我开一下门"
 	DefaultAvatarBase   = "/avatars/"
 	DefaultAvatarExt    = "png"
-	DefaultServerURL    = "https://door.example.com"
 	RequestTTLSeconds   = int(DefaultRequestTTL / time.Second)
 	WSCloseAuthFailed   = 4001
 	WSCloseReplaced     = 4002

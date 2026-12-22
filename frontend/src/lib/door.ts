@@ -14,7 +14,6 @@ export const DOOR_STATE_EVENT = DOOR_EVENT.State
 export const DOOR_CONNECTION_EVENT = DOOR_EVENT.Connection
 export const DOOR_ERROR_EVENT = DOOR_EVENT.Error
 
-export const DEFAULT_SERVER_URL = 'https://door.example.com'
 export const DESKTOP_RECENT_LIMIT = 10
 
 export type Presence = 'at_desk' | 'away' | 'dnd' | 'offline'
@@ -129,7 +128,7 @@ export interface DoorErrorBody {
 export function emptyDoorState(): DoorState {
   return {
     logged_in: false,
-    server_url: DEFAULT_SERVER_URL,
+    server_url: '',
     english_name: '',
     me: null,
     manual_status: 'auto',

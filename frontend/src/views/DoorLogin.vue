@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { useDoorStore } from '../stores/door'
-import { DEFAULT_SERVER_URL } from '../lib/door'
 import BrandMark from '../components/BrandMark.vue'
 import type { AppError } from '../lib/invoke'
 
@@ -9,7 +8,7 @@ const store = useDoorStore()
 
 const englishName = ref('')
 const password = ref('')
-const serverURL = ref(store.state.server_url || DEFAULT_SERVER_URL)
+const serverURL = ref(store.state.server_url || '')
 const submitting = ref(false)
 const formError = ref('')
 
@@ -19,6 +18,11 @@ async function submit() {
   const name = englishName.value.trim().toLowerCase()
   if (!name) {
     formError.value = '请输入英文名'
+    return
+  }
+  const server = serverURL.value.trim()
+  if (!server) {
+    formError.value = '请输入服务器地址'
     return
   }
   if (!/^[a-z][a-z0-9_-]{1,23}$/.test(name)) {
@@ -31,7 +35,7 @@ async function submit() {
   }
   submitting.value = true
   try {
-    await store.login(serverURL.value || DEFAULT_SERVER_URL, name, password.value)
+    await store.login(server, name, password.value)
     password.value = ''
   } catch (err) {
     const e = err as AppError
@@ -77,14 +81,14 @@ async function submit() {
           />
         </label>
 
-        <details class="login__server">
-          <summary class="login__summary">服务器地址（默认 {{ DEFAULT_SERVER_URL }}）</summary>
+        <details class="login__server" :open="!store.state.server_url">
+          <summary class="login__summary">服务器地址（首次使用请填写部署地址）</summary>
           <input
             v-model="serverURL"
             class="login__input"
             type="url"
             spellcheck="false"
-            placeholder="https://door.example.com"
+            placeholder="https://your-server.example.com"
             :disabled="submitting"
           />
         </details>

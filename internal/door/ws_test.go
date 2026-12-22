@@ -453,3 +453,16 @@ func TestWSClientReconnectsAndUsesLatestStateInAuth(t *testing.T) {
 		t.Errorf("断线后应重连，attempts=%d", attempts.Load())
 	}
 }
+
+// 空服务器地址必须明确报错，禁止回退到任何内置域名。
+func TestNormalizeAndValidateServerURLRejectsEmpty(t *testing.T) {
+	if _, err := normalizeAndValidateServerURL(""); err == nil {
+		t.Fatal("空服务器地址应返回错误")
+	}
+	if _, err := normalizeAndValidateServerURL("   "); err == nil {
+		t.Fatal("空白服务器地址应返回错误")
+	}
+	if got := normalizeServerURL("  "); got != "" {
+		t.Fatalf("空白地址规整后应保持为空，实际 %q", got)
+	}
+}

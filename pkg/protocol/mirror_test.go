@@ -137,7 +137,6 @@ func TestH5ProtocolMirror(t *testing.T) {
 		"DEFAULT_REQUEST_TEXT": DefaultRequestText,
 		"DEFAULT_AVATAR_BASE":  DefaultAvatarBase,
 		"DEFAULT_AVATAR_EXT":   DefaultAvatarExt,
-		"DEFAULT_SERVER_URL":   DefaultServerURL,
 	}
 
 	for key, wantVal := range want {
