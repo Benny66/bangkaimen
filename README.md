@@ -141,6 +141,23 @@ BANG_SHARED_PASSWORD='dev-pass' make dev-server
 make dev-h5
 ```
 
+### 5. 一键构建全部交付物
+
+```bash
+make dist
+# 等价于 bash scripts/build-all.sh
+```
+
+执行后产物统一放在 `dist/`：
+
+- `bangkaimen-server-<version>-linux-amd64`：Linux 服务器部署用 Go 服务端（已内嵌 H5，启动后直接访问 `/` 即可打开手机 H5）
+- `bangkaimen-server-<version>-darwin-arm64`：macOS 本机运行用 Go 服务端（同样已内嵌 H5）
+- `bangkaimeng-<version>-windows-amd64.exe`：Windows 64 位桌面客户端；本机有 `makensis` 时自动产出 `-setup.exe` 安装器
+- `bangkaimeng-<version>-macos-universal.dmg`：macOS 通用桌面客户端（Intel + Apple Silicon）
+- `deploy/`、`README.txt`、`SHA256SUMS.txt`：部署样例、产物说明与校验值
+
+脚本会在本机启动一次服务端并请求 `/healthz`、`/`、`/favicon.svg` 与 `/manifest.webmanifest`，确认 H5 确实已内嵌进 Go 服务端可执行文件。H5 无需单独部署。
+
 ## 配置说明
 
 服务端从环境变量读取配置，样例见 [`deploy/bangkaimen.env.example`](deploy/bangkaimen.env.example)，与 `server/internal/config` 中的定义逐项一致。
@@ -167,6 +184,7 @@ make dev-h5
 | `make test-server` | 仅运行共享协议与服务端 Go 测试 |
 | `make build-h5` | 构建手机 H5 到 `server/internal/webui/dist` |
 | `make build-server` | 构建内嵌 H5 的服务端单二进制到 `build/bin/bangkaimen-server` |
+| `make dist` / `bash scripts/build-all.sh` | 一键构建全部交付物到 `dist/`：Linux/macOS Go 服务端（H5 已内嵌）、Windows 桌面客户端、macOS 通用 DMG 与部署样例 |
 | `make dev-server` / `make dev-h5` | 本地启动 Go 服务端 / 手机 H5 开发服务 |
 | `make dev` / `make build` | 开发运行 / 构建当前平台桌面客户端 |
 | `make package os=macos\|windows\|linux` | 打包当前平台真安装包（macOS `.dmg` / Windows NSIS 安装器） |

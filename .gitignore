@@ -50,3 +50,6 @@ Thumbs.db
 
 # ---- 本地工作目录 ----
 .workbuddy/
+
+# ---- 本地发布产物（make dist / scripts/build-all.sh）----
+dist/

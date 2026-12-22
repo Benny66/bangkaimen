@@ -242,13 +242,13 @@ APPLESCRIPT
       # WAILS_ACTION=package：目标平台是 windows（默认动作是 build），
       # 但我们要的是带 NSIS 的 package 任务（它会跑 create:nsis:installer）。
       # INSTALL_SCOPE 作为 Taskfile 变量经 build.sh 原样转发。
-      WAILS_ACTION=package bash scripts/build.sh GOOS=windows ARCH=amd64 INSTALL_SCOPE="$SCOPE"
+      WAILS_ACTION=package GOOS=windows GOARCH=amd64 bash scripts/build.sh INSTALL_SCOPE="$SCOPE"
       echo "✓ 已生成: build/bin/（.exe 安装器，安装范围: ${SCOPE}）"
     else
       echo "提示：未找到 makensis（NSIS 编译器），无法生成 .exe 安装器。" >&2
       echo "  安装方式：macOS → brew install makensis；Windows → 装 NSIS (nsis.sourceforge.io)" >&2
       echo "  当前降级为裸 exe（非安装器）。" >&2
-      bash scripts/build.sh GOOS=windows ARCH=amd64
+      GOOS=windows GOARCH=amd64 bash scripts/build.sh
       echo "✓ 已生成: build/bin/（裸 .exe，非安装器）"
     fi
     ;;

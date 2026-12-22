@@ -14,7 +14,7 @@ WAILS := $(shell go env GOPATH)/bin/wails3
 GO_PKGS = $(shell go list ./... | grep -v node_modules)
 
 .PHONY: help dev dev-mcp build test lint smoke package gen verify-gen require-dist \
-	build-h5 dev-server dev-h5 build-server test-server smoke-door brand-assets smoke-brand
+	build-h5 dev-server dev-h5 build-server test-server smoke-door brand-assets smoke-brand dist build-all
 
 help: ## 列出所有命令及用途
 	@echo "可用命令："
@@ -110,3 +110,8 @@ gen: ## 生成新模块（锚点注入 + 幂等）—— make gen name=<module>
 
 verify-gen: ## 生成器端到端验证（临时沙箱：生成 2 个模块 → 编译 → 护栏）
 	bash scripts/verify-gen.sh
+
+dist: ## 一键构建全部交付物到 dist/（Go 服务端含内嵌 H5 + Windows/macOS 桌面客户端）
+	bash scripts/build-all.sh
+
+build-all: dist ## dist 的别名

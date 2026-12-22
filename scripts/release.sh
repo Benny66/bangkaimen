@@ -57,11 +57,11 @@ win_ok=0; mac_ok=0; lin_ok=0
 echo ""
 echo "--- Windows/amd64 ---"
 if command -v makensis >/dev/null 2>&1; then
-  if WAILS_ACTION=package bash scripts/build.sh GOOS=windows ARCH=amd64 INSTALL_SCOPE=user; then
+  if WAILS_ACTION=package GOOS=windows GOARCH=amd64 bash scripts/build.sh INSTALL_SCOPE=user; then
     cp "build/bin/${APP_NAME}-amd64-installer.exe" "dist/${APP_NAME}-${VERSION}-windows-amd64-setup.exe"
     win_ok=1
   fi
-elif bash scripts/build.sh GOOS=windows ARCH=amd64; then
+elif GOOS=windows GOARCH=amd64 bash scripts/build.sh; then
   echo "提示：未找到 makensis（NSIS），降级为裸 exe（非安装器）。" >&2
   cp "build/bin/${APP_NAME}.exe" "dist/${APP_NAME}-${VERSION}-windows-amd64.exe"
   win_ok=1
