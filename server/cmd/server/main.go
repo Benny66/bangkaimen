@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -25,14 +26,16 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	configPath := flag.String("config", config.DefaultPath, "config.yaml 配置文件路径")
+	flag.Parse()
+	if err := run(*configPath); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	cfg, err := config.Load()
+func run(configPath string) error {
+	cfg, err := config.Load(configPath)
 	if err != nil {
 		return err
 	}
@@ -43,7 +46,7 @@ func run() error {
 	// 注意错误信息不输出头像目录物理路径。
 	if cfg.AvatarBaseIsLocal() {
 		if err := os.MkdirAll(cfg.AvatarDir, 0o755); err != nil {
-			return errors.New("创建头像目录失败，请检查 BANG_AVATAR_DIR 配置与权限")
+			return errors.New("创建头像目录失败，请检查 avatar.dir 配置与权限")
 		}
 	}
 

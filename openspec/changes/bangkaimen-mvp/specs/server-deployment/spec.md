@@ -19,23 +19,27 @@
 - **WHEN** 未登录客户端请求 `GET /healthz`
 - **THEN** 返回 200 与 `{"ok":true}`，不返回成员、求助或配置敏感信息
 
-### Requirement: 服务端环境配置与头像目录
-服务端 MUST 通过环境变量读取配置：`BANG_ADDR`（默认 `:8080`）、`BANG_DB`（默认 `./data/bang.db`）、`BANG_SHARED_PASSWORD`（必填）、`BANG_SESSION_TTL`（默认 720h）、`BANG_REQUEST_TTL`（默认 120s，范围 30s–600s）、`BANG_AVATAR_BASE_URL`（默认 `/avatars/`）、`BANG_AVATAR_DIR`（默认 `./avatars`）、`BANG_AVATAR_EXT`（默认 `png`）。启动时 MUST 校验必填项与取值范围，不合法时打印中文错误并以非 0 退出。`BANG_AVATAR_BASE_URL` 为相对路径时必须把 `BANG_AVATAR_DIR` 挂载到该前缀，且不得列出目录内容。
+### Requirement: 服务端 YAML 配置与头像目录
+服务端 MUST 通过 YAML 配置文件读取配置（默认当前目录 `config.yaml`，可用 `-config` 指定路径），不读取环境变量：`server.host`（默认空字符串，监听所有网卡）、`server.port`（默认 8080，范围 1–65535）、`server.db_path`（默认 `./data/bang.db`）、`auth.shared_password`（必填）、`auth.session_ttl`（默认 720h，范围 1h–8760h）、`door.request_ttl`（默认 120s，范围 30s–600s）、`avatar.base_url`（默认 `/avatars/`）、`avatar.dir`（默认 `./avatars`）、`avatar.ext`（默认 `png`）。启动时 MUST 校验必填项、取值范围与未知字段，不合法时打印中文错误并以非 0 退出。`avatar.base_url` 为相对路径时必须把 `avatar.dir` 挂载到该前缀，且不得列出目录内容。
 
 #### Scenario: 缺少共用口令拒绝启动
-- **WHEN** 未设置 `BANG_SHARED_PASSWORD` 或其为空时启动服务端
-- **THEN** 进程打印「必须设置 BANG_SHARED_PASSWORD」并以非 0 退出码退出，不监听端口
+- **WHEN** `config.yaml` 缺失 `auth.shared_password` 或其为空时启动服务端
+- **THEN** 进程打印「必须设置 auth.shared_password」并以非 0 退出码退出，不监听端口
 
 #### Scenario: 请求有效期越界拒绝启动
-- **WHEN** `BANG_REQUEST_TTL=10s` 或 `BANG_REQUEST_TTL=601s`
+- **WHEN** `door.request_ttl` 配置为 `10s` 或 `601s`
 - **THEN** 进程打印合法范围错误并以非 0 退出码退出
 
 #### Scenario: 默认值与本地头像挂载
-- **WHEN** 设置 `BANG_SHARED_PASSWORD` 且其余环境变量不设置，头像目录存在 `benny.png`
+- **WHEN** `config.yaml` 仅设置 `auth.shared_password`，头像目录存在 `benny.png`
 - **THEN** 服务端监听 `:8080`，数据库落在 `./data/bang.db`，`GET /avatars/benny.png` 返回图片，`GET /avatars/` 不返回目录列表
 
+#### Scenario: 端口可配置
+- **WHEN** `config.yaml` 设置 `server.host: "127.0.0.1"` 与 `server.port: 18080`
+- **THEN** 服务端监听 `127.0.0.1:18080`，访问该端口的 `/healthz` 返回 200
+
 #### Scenario: 绝对头像基础地址不挂载本地目录
-- **WHEN** `BANG_AVATAR_BASE_URL=https://cdn.example.com/avatars/`
+- **WHEN** `avatar.base_url` 配置为 `https://cdn.example.com/avatars/`
 - **THEN** 服务端启动成功且不注册本地 `/avatars/` 静态路由，登录返回的头像 URL 以该地址开头
 
 ### Requirement: 安全与隐私底线
@@ -58,10 +62,10 @@
 - **THEN** 服务端返回 HTTP 413 与业务码 `PAYLOAD_TOO_LARGE`，不进入业务处理，进程内存不异常增长
 
 ### Requirement: 部署样例与上线前置说明
-仓库 MUST 提供可直接改用的部署样例：`deploy/bangkaimen.env.example`（含全部环境变量与说明）、`deploy/bangkaimen.service`（systemd 单元，使用独立用户与 env 文件）、`deploy/Caddyfile`（反向代理 `door.example.com` 到本地监听地址并支持 WebSocket）。README 或 `docs/帮开门部署.md` MUST 说明：域名 DNS 解析、HTTPS 证书、反向代理、头像目录命名规则 `<english_name>.<ext>`、共用口令安全边界与备份方法。
+仓库 MUST 提供可直接改用的部署样例：`deploy/config.yaml.example`（含全部配置字段、端口与说明）、`deploy/bangkaimen.service`（systemd 单元，使用独立用户并通过 `-config` 读取配置文件）、`deploy/Caddyfile`（反向代理 `door.example.com` 到本地监听地址并支持 WebSocket）。README 或 `docs/帮开门部署.md` MUST 说明：域名 DNS 解析、HTTPS 证书、反向代理、头像目录命名规则 `<english_name>.<ext>`、共用口令安全边界与备份方法。
 
 #### Scenario: 运维按样例部署
-- **WHEN** 运维复制 env 样例填写 `BANG_SHARED_PASSWORD`，安装二进制并启用 systemd 服务，Caddy 反代域名
+- **WHEN** 运维复制 `config.yaml.example` 填写 `auth.shared_password`，安装二进制并启用 systemd 服务，Caddy 反代域名
 - **THEN** 外部通过 `https://door.example.com` 访问 H5，`wss://door.example.com/ws` 可完成鉴权与实时事件，静态文件与 `/api` 同源
 
 #### Scenario: 上线前置检查可执行

@@ -1,0 +1,40 @@
+# 帮开门服务端配置样例（config.yaml）
+# 本机运行：复制为仓库根目录 config.yaml（该文件已被 .gitignore 忽略）
+#   cp deploy/config.yaml.example config.yaml
+# 生产部署：复制为 /etc/bangkaimen/config.yaml，并设置属主/权限
+#   sudo install -d -m 755 /etc/bangkaimen
+#   sudo install -m 600 -o bangkaimen -g bangkaimen deploy/config.yaml.example /etc/bangkaimen/config.yaml
+# 注意：本文件只放占位符，绝对不要把真实口令提交到仓库。
+
+server:
+  # 监听地址：经 Caddy 反代时建议只监听本机回环 127.0.0.1；
+  # 留空 "" 表示监听所有网卡。
+  host: "127.0.0.1"
+  # 监听端口，可按需修改（1–65535，默认 8080）。
+  port: 8080
+  # SQLite 数据库文件路径；相对路径相对于服务启动时的工作目录。
+  db_path: "./data/bang.db"
+
+auth:
+  # 必填：团队共用口令（英文名 + 此口令登录）。请改成足够长的随机字符串，并用引号包起来。
+  shared_password: "change-me-to-a-long-random-shared-password"
+  # 登录令牌有效期（Go duration 格式，默认 720h；允许范围 1h–8760h）。
+  session_ttl: "720h"
+
+door:
+  # 求助单有效期（Go duration 格式，默认 120s；允许范围 30s–600s）。
+  request_ttl: "120s"
+
+avatar:
+  # 头像 URL 基础路径：按「基础路径 + 规范化英文名 + 扩展名」拼接。
+  # 公司员工头像地址示例：
+  #   base_url: "https://avatars.example.com/photo/48/"
+  #   ext: "png" + 英文名 bennywen
+  #   => https://avatars.example.com/photo/48/bennywen.png
+  # 也支持以 / 开头的相对路径（如 "/avatars/"），此时由本服务挂载 avatar.dir。
+  base_url: "https://avatars.example.com/photo/48/"
+  # 本地头像目录（仅当 avatar.base_url 为相对路径时挂载；使用公司绝对地址时不挂载）。
+  # 本地文件命名规则：<english_name>.<ext>，例如 kevin.png、benny.jpg。
+  dir: "./avatars"
+  # 头像扩展名（默认 png；修改后文件名与返回 URL 的后缀同时变化）。
+  ext: "png"

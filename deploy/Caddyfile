@@ -7,7 +7,7 @@ door.example.com {
 }
 
 # 说明：
-# - 服务端的 BANG_ADDR 示例为 127.0.0.1:8080，因此只能经 Caddy 从公网访问。
+# - 服务端的 server.host / server.port 示例为 127.0.0.1:8080，因此只能经 Caddy 从公网访问。
 # - H5 页面、/api/*、/ws 与 /avatars/* 同源，统一走本域名。
 # - 如使用其它反代（Nginx 等），必须保留 Upgrade / Connection 头并支持长连接，
 #   否则 wss://door.example.com/ws 会握手失败。

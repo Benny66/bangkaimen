@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -109,20 +110,15 @@ func TestDesktopControllerAgainstRealServer(t *testing.T) {
 	const password = "e2e-shared-password"
 	tmp := t.TempDir()
 
-	srvCfg, err := srvconfig.LoadFrom(func(key string) string {
-		switch key {
-		case srvconfig.EnvSharedPassword:
-			return password
-		case srvconfig.EnvDB:
-			return filepath.Join(tmp, "bang.db")
-		case srvconfig.EnvAvatarDir:
-			return filepath.Join(tmp, "avatars")
-		case srvconfig.EnvRequestTTL:
-			return "60s"
-		default:
-			return ""
-		}
-	})
+	configPath := filepath.Join(tmp, "config.yaml")
+	configYAML := "server:\n  db_path: " + strconv.Quote(filepath.Join(tmp, "bang.db")) + "\n" +
+		"auth:\n  shared_password: " + strconv.Quote(password) + "\n" +
+		"door:\n  request_ttl: \"60s\"\n" +
+		"avatar:\n  dir: " + strconv.Quote(filepath.Join(tmp, "avatars")) + "\n"
+	if err := os.WriteFile(configPath, []byte(configYAML), 0o600); err != nil {
+		t.Fatalf("写服务端测试配置失败: %v", err)
+	}
+	srvCfg, err := srvconfig.Load(configPath)
 	if err != nil {
 		t.Fatalf("加载服务端测试配置失败: %v", err)
 	}

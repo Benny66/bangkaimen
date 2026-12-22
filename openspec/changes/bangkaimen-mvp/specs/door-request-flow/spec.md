@@ -74,7 +74,7 @@
 - **THEN** 服务端返回 404 `REQUEST_NOT_FOUND`
 
 ### Requirement: 求助单超时与历史记录
-服务端 MUST 按 `BANG_REQUEST_TTL`（默认 120 秒，合法范围 30–600 秒）为新建求助单设置 `expires_at`。后台任务 MUST 至少每秒检查一次，将已到期的 `pending`/`accepted` 求助单置为 `expired` 并广播 `request.updated`。快照 MUST 包含全部未结束求助（`active_requests`）与最近 20 条已结束求助（`recent_requests`，按创建时间倒序）。超过 7 天的求助记录 MUST 被定期清理。
+服务端 MUST 按 `config.yaml` 的 `door.request_ttl`（默认 120 秒，合法范围 30–600 秒）为新建求助单设置 `expires_at`。后台任务 MUST 至少每秒检查一次，将已到期的 `pending`/`accepted` 求助单置为 `expired` 并广播 `request.updated`。快照 MUST 包含全部未结束求助（`active_requests`）与最近 20 条已结束求助（`recent_requests`，按创建时间倒序）。超过 7 天的求助记录 MUST 被定期清理。
 
 #### Scenario: 到期自动过期
 - **WHEN** 求助单到达 `expires_at` 时仍为 `pending` 或 `accepted`

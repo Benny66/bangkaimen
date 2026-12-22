@@ -1,7 +1,8 @@
 # /etc/systemd/system/bangkaimen.service
 # 帮开门 Go 服务端（内嵌手机 H5）systemd 单元样例。
 # 前置：已把单二进制安装到 /usr/local/bin/bangkaimen-server，
-#       已按 deploy/bangkaimen.env.example 准备 /etc/bangkaimen/bangkaimen.env（权限 600）。
+#       已按 deploy/config.yaml.example 准备 /etc/bangkaimen/config.yaml
+#       （属主与属组 bangkaimen，权限 600）。
 [Unit]
 Description=Bangkaimen door helper server
 After=network-online.target
@@ -12,8 +13,7 @@ Type=simple
 User=bangkaimen
 Group=bangkaimen
 WorkingDirectory=/var/lib/bangkaimen
-EnvironmentFile=/etc/bangkaimen/bangkaimen.env
-ExecStart=/usr/local/bin/bangkaimen-server
+ExecStart=/usr/local/bin/bangkaimen-server -config /etc/bangkaimen/config.yaml
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=10

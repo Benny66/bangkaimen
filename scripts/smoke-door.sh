@@ -43,14 +43,25 @@ echo "==> 2/4 构建服务端 ..."
 mkdir -p "$TMP_DIR/data" "$TMP_DIR/avatars"
 go build -o "$TMP_DIR/bangkaimen-server" ./server/cmd/server
 
-echo "==> 3/4 启动服务端（临时端口 / DB / 头像目录）..."
+echo "==> 3/4 启动服务端（临时 config.yaml / 端口 / DB / 头像目录）..."
 PASSWORD="smoke-pass-$$"
-BANG_ADDR="127.0.0.1:0" \
-BANG_DB="$TMP_DIR/data/bang.db" \
-BANG_SHARED_PASSWORD="$PASSWORD" \
-BANG_REQUEST_TTL="30s" \
-BANG_AVATAR_DIR="$TMP_DIR/avatars" \
-  "$TMP_DIR/bangkaimen-server" > "$TMP_DIR/server.log" 2>&1 &
+PORT=$((18000 + RANDOM % 20000))
+cat > "$TMP_DIR/config.yaml" <<YAML
+server:
+  host: "127.0.0.1"
+  port: $PORT
+  db_path: "$TMP_DIR/data/bang.db"
+auth:
+  shared_password: "$PASSWORD"
+  session_ttl: "720h"
+door:
+  request_ttl: "30s"
+avatar:
+  base_url: "/avatars/"
+  dir: "$TMP_DIR/avatars"
+  ext: "png"
+YAML
+"$TMP_DIR/bangkaimen-server" -config "$TMP_DIR/config.yaml" > "$TMP_DIR/server.log" 2>&1 &
 SERVER_PID=$!
 
 BASE_URL=""

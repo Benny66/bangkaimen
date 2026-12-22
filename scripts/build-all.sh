@@ -147,12 +147,22 @@ verify_embedded_h5() {
   tmpdir="$(mktemp -d)"
   port=$((18000 + RANDOM % 20000))
 
-  BANG_ADDR="127.0.0.1:$port" \
-  BANG_DB="$tmpdir/bang.db" \
-  BANG_SHARED_PASSWORD="build-all-verify-password" \
-  BANG_AVATAR_BASE_URL="/avatars/" \
-  BANG_AVATAR_DIR="$tmpdir/avatars" \
-    "$bin" >"$tmpdir/server.log" 2>&1 &
+  cat > "$tmpdir/config.yaml" <<YAML
+server:
+  host: "127.0.0.1"
+  port: $port
+  db_path: "$tmpdir/bang.db"
+auth:
+  shared_password: "build-all-verify-password"
+  session_ttl: "720h"
+door:
+  request_ttl: "120s"
+avatar:
+  base_url: "/avatars/"
+  dir: "$tmpdir/avatars"
+  ext: "png"
+YAML
+  "$bin" -config "$tmpdir/config.yaml" >"$tmpdir/server.log" 2>&1 &
   pid=$!
 
   for i in $(seq 1 50); do
@@ -213,15 +223,14 @@ fi
   done
   [ -n "$WIN_FILE" ] && echo "  $WIN_FILE    Windows/amd64 桌面客户端"
   [ -n "$MAC_FILE" ] && echo "  $MAC_FILE    macOS 通用桌面客户端（Intel + Apple Silicon）"
-  echo "  deploy/     systemd / Caddy / 环境变量部署样例"
+  echo "  deploy/     config.yaml.example / systemd / Caddy 部署样例"
   echo ""
   echo "启动服务端（以 Linux 部署为例）："
-  echo "  BANG_SHARED_PASSWORD='替换为团队共用口令' \\"
-  echo "  BANG_AVATAR_BASE_URL='https://avatars.example.com/photo/48/' \\"
-  echo "  BANG_AVATAR_EXT='png' \\"
-  echo "  ./bangkaimen-server-${VERSION}-linux-amd64"
+  echo "  cp deploy/config.yaml.example config.yaml"
+  echo "  # 编辑 config.yaml：修改 auth.shared_password，按需修改 server.host / server.port"
+  echo "  ./bangkaimen-server-${VERSION}-linux-amd64 -config config.yaml"
   echo ""
-  echo "手机 H5 已内嵌在 Go 服务端中：启动服务端后访问 http://127.0.0.1:8080 即可，无需单独部署 h5/。"
+  echo "手机 H5 已内嵌在 Go 服务端中：启动服务端后访问 http://<server.host>:<server.port>（默认 8080）即可，无需单独部署 h5/。"
   echo "生产环境请按 deploy/ 与 docs/帮开门部署.md 配置 HTTPS、systemd 与 Caddy。"
 } > "$DIST/README.txt"
 

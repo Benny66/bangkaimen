@@ -49,8 +49,7 @@
 - **共用口令 + 英文名**：无管理员、邀请码和成员审批，首次使用新英文名自动登记成员。
 - **口令不落盘**：桌面客户端仅保存令牌、英文名、服务器地址与通知偏好；H5 只在登录请求时携带口令。
 - **在线状态**：`at_desk`（可能在工位）、`away`（暂离/锁屏）、`dnd`（勿扰）、`offline`（桌面客户端未连接）；桌面端自动检测锁屏并支持手动切换状态。
-- **头像规则**：按 `<BANG_AVATAR_BASE_URL><小写英文名>.<BANG_AVATAR_EXT>` 拼接。例如基础路径
-  `https://avatars.example.com/photo/48/`、扩展名 `png`、英文名 `bennywen` → `https://avatars.example.com/photo/48/bennywen.png`。
+- **头像规则**：按 `avatar.base_url + 小写英文名 + "." + avatar.ext` 拼接。例如 `avatar.base_url: "https://avatars.example.com/photo/48/"`、`avatar.ext: "png"`、英文名 `bennywen` → `https://avatars.example.com/photo/48/bennywen.png`。
   头像加载失败自动回退为英文名首字母圆形头像，不阻塞登录与求助。
 
 ### 品牌与跨端体验
@@ -73,7 +72,7 @@ flowchart LR
   H5["手机 H5<br/>Vue 3 + Vite + TypeScript"]
   Desktop["桌面客户端 bangkaimen<br/>Wails v3 + Vue 3"]
   Server["Go 服务端<br/>REST / WebSocket / SQLite<br/>内嵌 H5 静态资源"]
-  Avatar["员工头像地址<br/>BANG_AVATAR_BASE_URL"]
+  Avatar["员工头像地址<br/>avatar.base_url"]
 
   H5 -->|"REST: 登录 / 求助 / 接单 / 取消"| Server
   H5 <-->|"WebSocket /ws: snapshot / 实时事件"| Server
@@ -84,7 +83,7 @@ flowchart LR
   Desktop -. "加载头像" .-> Avatar
 ```
 
-服务端默认监听 `:8080`，生产环境通过 Caddy 等反向代理提供 HTTPS 与 WebSocket（`wss://`），只让服务端监听本机回环地址。
+服务端监听地址由 `config.yaml` 的 `server.host` + `server.port` 决定（默认 `:8080`）；生产环境通过 Caddy 等反向代理提供 HTTPS 与 WebSocket（`wss://`），只让服务端监听本机回环地址。
 
 ## 快速开始
 
@@ -95,7 +94,7 @@ flowchart LR
 | Go | ≥ 1.25 | 服务端、共享协议、桌面端 Go 侧与测试 |
 | Node.js / npm | Node ≥ 20 | 手机 H5 与桌面端 Vue 前端构建 |
 | Wails v3 CLI | `v3.0.0-beta.23` | 构建/运行桌面客户端（`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`） |
-| SQLite | 无需安装 | 使用纯 Go 实现，数据保存在 `BANG_DB` 指定文件 |
+| SQLite | 无需安装 | 使用纯 Go 实现，数据保存在 `config.yaml` 的 `server.db_path` 指定文件 |
 | rsvg-convert | 仅改 logo 时需要 | `make brand-assets` 生成图标资源（macOS：`brew install librsvg`） |
 
 ### 1. 克隆仓库
@@ -105,17 +104,16 @@ git clone git@github.com:Benny66/bangkaimen.git
 cd bangkaimen
 ```
 
-### 2. 启动 Go 服务端（内嵌 H5）
+### 2. 准备配置文件并启动 Go 服务端（内嵌 H5）
 
 ```bash
+cp deploy/config.yaml.example config.yaml
+# 编辑 config.yaml：至少修改 auth.shared_password；端口改 server.port
 make build-server
-BANG_SHARED_PASSWORD='请替换为团队共用口令' \
-BANG_AVATAR_BASE_URL='https://avatars.example.com/photo/48/' \
-BANG_AVATAR_EXT='png' \
-./build/bin/bangkaimen-server
+./build/bin/bangkaimen-server -config config.yaml
 ```
 
-启动后浏览器访问 `http://127.0.0.1:8080` 即可打开手机 H5。服务端完整环境变量见下方[配置说明](#配置说明)，生产部署见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
+服务端默认读取当前目录的 `config.yaml`，也可以用 `-config` 指定其它路径。启动后浏览器访问 `http://127.0.0.1:8080` 即可打开手机 H5（端口以 `server.port` 为准）。完整配置项见下方[配置说明](#配置说明)，生产部署见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
 
 ### 3. 构建或运行桌面客户端
 
@@ -134,8 +132,8 @@ make build
 ### 4. 前端开发服务（可选）
 
 ```bash
-# 终端 1：启动 Go 服务端
-BANG_SHARED_PASSWORD='dev-pass' make dev-server
+# 终端 1：启动 Go 服务端（需先把 deploy/config.yaml.example 复制为 config.yaml 并填入口令）
+make dev-server
 
 # 终端 2：启动手机 H5 开发服务（Vite 代理 /api、/ws、/avatars）
 make dev-h5
@@ -160,20 +158,40 @@ make dist
 
 ## 配置说明
 
-服务端从环境变量读取配置，样例见 [`deploy/bangkaimen.env.example`](deploy/bangkaimen.env.example)，与 `server/internal/config` 中的定义逐项一致。
+服务端只读取 YAML 配置文件，不再读取环境变量。默认读取当前目录的 `config.yaml`，也支持启动参数 `-config /path/to/config.yaml` 指定路径。样例见 [`deploy/config.yaml.example`](deploy/config.yaml.example)，字段与 `server/internal/config` 中的定义逐项一致；未识别的字段会在启动时拒绝。
 
-| 变量 | 必填 | 默认值 | 说明 |
+```yaml
+server:
+  host: "127.0.0.1"   # 留空 "" 表示监听所有网卡；反代部署建议 127.0.0.1
+  port: 8080          # 端口可配置，范围 1–65535
+  db_path: "./data/bang.db"
+
+auth:
+  shared_password: "change-me-to-a-long-random-shared-password"  # 必填
+  session_ttl: "720h"
+
+door:
+  request_ttl: "120s"
+
+avatar:
+  base_url: "https://avatars.example.com/photo/48/"
+  dir: "./avatars"
+  ext: "png"
+```
+
+| 字段 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `BANG_ADDR` | 否 | `:8080` | HTTP/WS 监听地址；经反向代理上线时建议 `127.0.0.1:8080` |
-| `BANG_DB` | 否 | `./data/bang.db` | SQLite 数据库文件路径；父目录自动创建 |
-| `BANG_SHARED_PASSWORD` | **是** | 无 | 团队共用口令；未设置或为空时服务端输出中文错误并以非 0 退出 |
-| `BANG_SESSION_TTL` | 否 | `720h` | 登录令牌有效期；允许范围 `1h`–`8760h` |
-| `BANG_REQUEST_TTL` | 否 | `120s` | 求助单有效期；允许范围 `30s`–`600s` |
-| `BANG_AVATAR_BASE_URL` | 否 | `/avatars/` | 头像 URL 基础路径；部署样例使用 `https://avatars.example.com/photo/48/`，`http(s)://` 只拼接下发、不挂载本地目录 |
-| `BANG_AVATAR_DIR` | 否 | `./avatars` | 本地头像目录；仅当 `BANG_AVATAR_BASE_URL` 为相对路径时生效 |
-| `BANG_AVATAR_EXT` | 否 | `png` | 头像扩展名；支持 `png`、`jpg`、`webp` 等小写扩展名 |
+| `server.host` | 否 | 空字符串 | 监听地址；留空表示所有网卡，反向代理部署建议 `127.0.0.1` |
+| `server.port` | 否 | `8080` | HTTP/WS 监听端口，可改为任意 `1–65535` 端口 |
+| `server.db_path` | 否 | `./data/bang.db` | SQLite 数据库文件路径；相对路径相对于服务启动工作目录，父目录自动创建 |
+| `auth.shared_password` | **是** | 无 | 团队共用口令；为空或缺失时服务端输出中文错误并以非 0 退出 |
+| `auth.session_ttl` | 否 | `720h` | 登录令牌有效期；允许范围 `1h`–`8760h` |
+| `door.request_ttl` | 否 | `120s` | 求助单有效期；允许范围 `30s`–`600s` |
+| `avatar.base_url` | 否 | `/avatars/` | 头像 URL 基础路径；部署样例使用 `https://avatars.example.com/photo/48/`，`http(s)://` 只拼接下发、不挂载本地目录 |
+| `avatar.dir` | 否 | `./avatars` | 本地头像目录；仅当 `avatar.base_url` 为相对路径时生效 |
+| `avatar.ext` | 否 | `png` | 头像扩展名；支持 `png`、`jpg`、`webp` 等小写扩展名 |
 
-> 本地头像模式下，`BANG_AVATAR_DIR` 中文件命名须符合 `^[a-z][a-z0-9_-]{1,23}\.[a-z0-9]{1,5}$`，例如 `kevin.png`、`benny.jpg`；目录访问与路径穿越一律返回 404。
+> 本地头像模式下，`avatar.dir` 中文件命名须符合 `^[a-z][a-z0-9_-]{1,23}\.[a-z0-9]{1,5}$`，例如 `kevin.png`、`benny.jpg`；目录访问与路径穿越一律返回 404。
 
 ## 常用命令
 
@@ -215,13 +233,13 @@ make dist
 ├── server/
 │   ├── cmd/server/              # 服务端入口与真实服务端集成测试
 │   └── internal/
-│       ├── config/              # 环境变量读取与校验
+│       ├── config/              # config.yaml 读取与校验
 │       ├── auth/                # HMAC-SHA256 令牌、限流
 │       ├── store/               # SQLite 模型与原子状态迁移
 │       ├── hub/                 # WebSocket 连接表、在线状态聚合、求助路由
 │       ├── httpapi/             # REST、鉴权中间件、头像静态目录
 │       └── webui/               # 内嵌 H5 构建产物
-├── deploy/                      # systemd / Caddy / 环境变量部署样例
+├── deploy/                      # config.yaml.example / systemd / Caddy 部署样例
 ├── docs/                        # 部署说明、代码导航地图与图片
 ├── scripts/                     # 构建、打包、品牌同步、冒烟脚本
 ├── openspec/                    # 规格与变更记录（bangkaimen-mvp / bangkaimen-logo）
@@ -260,16 +278,16 @@ go test -race ./pkg/... ./server/... ./internal/door/...
 
 生产环境推荐使用单二进制 + systemd + Caddy：
 
-1. 按 [`deploy/bangkaimen.env.example`](deploy/bangkaimen.env.example) 准备 `/etc/bangkaimen/bangkaimen.env`（权限 `600`，不要提交真实口令）。
-2. 使用 [`deploy/bangkaimen.service`](deploy/bangkaimen.service) 以独立用户运行服务端。
+1. 按 [`deploy/config.yaml.example`](deploy/config.yaml.example) 准备 `/etc/bangkaimen/config.yaml`（属主 `bangkaimen`、权限 `600`，不要提交真实口令）。
+2. 使用 [`deploy/bangkaimen.service`](deploy/bangkaimen.service) 以独立用户运行服务端（通过 `-config /etc/bangkaimen/config.yaml` 读取配置）。
 3. 使用 [`deploy/Caddyfile`](deploy/Caddyfile) 将 `door.example.com` 反代到 `127.0.0.1:8080`，自动签发 HTTPS 证书并透传 WebSocket。
 4. 通过 HTTPS 访问 H5，确认 `wss://door.example.com/ws` 可连接；桌面端服务器地址保持默认 `https://door.example.com`。
 
-完整步骤、环境变量、数据库备份、头像规则与常见问题见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
+完整步骤、配置项、数据库备份、头像规则与常见问题见 [`docs/帮开门部署.md`](docs/帮开门部署.md)。
 
 ## 安全说明
 
-- **共用口令即全团队凭证**：系统没有管理员和成员审批，请将口令作为团队共享密钥管理；疑似泄露或成员离开时立即修改 `BANG_SHARED_PASSWORD` 并重启服务端，旧令牌会全部失效。
+- **共用口令即全团队凭证**：系统没有管理员和成员审批，请将口令作为团队共享密钥管理；疑似泄露或成员离开时立即修改 `config.yaml` 的 `auth.shared_password` 并重启服务端，旧令牌会全部失效。
 - **必须使用 HTTPS**：口令只在登录请求中传输；桌面端不保存口令，H5 不把口令写入 `localStorage`。
 - **令牌机制**：服务端签发 HMAC-SHA256 无状态令牌，密钥由口令派生；令牌包含成员 ID、英文名与过期时间。
 - **只做提醒，不接门禁硬件**：开门动作始终由办公室同事人工完成，系统不控制门锁。

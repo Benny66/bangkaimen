@@ -98,7 +98,7 @@
 | 路径 | 内容 |
 |---|---|
 | `server/cmd/server/main.go` | 服务端入口：装配 config / store / auth / hub / httpapi / webui 并优雅退出 |
-| `server/internal/config/` | 环境变量读取与校验（`BANG_*`） |
+| `server/internal/config/` | `config.yaml` 读取与校验（`server` / `auth` / `door` / `avatar`） |
 | `server/internal/auth/` | HMAC-SHA256 令牌、共用口令常量时间比较、登录限流 |
 | `server/internal/store/` | SQLite 表与原子状态迁移 |
 | `server/internal/hub/` | WebSocket 连接表、在线状态聚合、求助路由与过期广播 |
@@ -116,5 +116,5 @@
 | `openspec/specs/` | 能力规格基线（唯一真相） |
 | `openspec/changes/` | 进行中的变更提案 |
 | `docs/代码规范.md` | 命名与管道契约的编码约定 |
-| `docs/帮开门部署.md` | 帮开门架构、构建、环境变量、头像、口令边界与上线运维 |
+| `docs/帮开门部署.md` | 帮开门架构、构建、config.yaml 配置、头像、口令边界与上线运维 |
 | `docs/脚手架搭建经验.md` | 基座方法论（从零搭新基座时读） |

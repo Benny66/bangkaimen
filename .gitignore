@@ -3,6 +3,9 @@
 build/bin/
 # go build 在根目录产出的裸二进制（占位符/项目名命名）
 bangkaimeng
+# 服务端本地配置文件（含真实共用口令，不入库；样例见 deploy/config.yaml.example）
+config.yaml
+
 # 本地数据库文件
 *.db
 *.db-journal

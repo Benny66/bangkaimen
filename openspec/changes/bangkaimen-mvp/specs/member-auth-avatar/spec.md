@@ -24,7 +24,7 @@
 - **THEN** 服务端返回 429，错误码 `RATE_LIMITED`，不再校验口令
 
 ### Requirement: 令牌鉴权与口令轮换失效
-服务端 MUST 使用 HMAC-SHA256 签发不透明令牌，载荷至少包含成员 ID 与过期时间（默认 30 天，可由 `BANG_SESSION_TTL` 配置），签名密钥由共用口令派生。需要鉴权的 REST 接口 MUST 校验 `Authorization: Bearer <token>`。共用口令变更后，旧令牌 MUST 全部失效。客户端 MUST NOT 持久化共用口令。
+服务端 MUST 使用 HMAC-SHA256 签发不透明令牌，载荷至少包含成员 ID 与过期时间（默认 30 天，可由 `config.yaml` 的 `auth.session_ttl` 配置），签名密钥由共用口令派生。需要鉴权的 REST 接口 MUST 校验 `Authorization: Bearer <token>`。共用口令变更后，旧令牌 MUST 全部失效。客户端 MUST NOT 持久化共用口令。
 
 #### Scenario: 缺少或无效令牌访问受保护接口
 - **WHEN** 请求 `/api/snapshot` 时没有 `Authorization` 头、令牌被篡改或已过期
@@ -39,14 +39,14 @@
 - **THEN** 服务端返回 401 `UNAUTHORIZED`，客户端清理登录态并要求重新输入英文名与口令
 
 ### Requirement: 成员头像按配置路径拼接英文名
-成员头像 URL MUST 由 `BANG_AVATAR_BASE_URL`（默认 `/avatars/`）+ 规范化英文名 + `.` + `BANG_AVATAR_EXT`（默认 `png`）拼接而成，例如 `/avatars/benny.png`。基础路径为相对路径时，服务端 MUST 将 `BANG_AVATAR_DIR`（默认 `./avatars`）挂载到该路径；为绝对 URL 时，服务端只下发给客户端拼接结果，不挂载本地目录。头像文件缺失或加载失败时，H5 与桌面客户端 MUST 显示首字母圆形兜底头像。
+成员头像 URL MUST 由 `config.yaml` 的 `avatar.base_url`（默认 `/avatars/`）+ 规范化英文名 + `.` + `avatar.ext`（默认 `png`）拼接而成，例如 `/avatars/benny.png`。基础路径为相对路径时，服务端 MUST 将 `avatar.dir`（默认 `./avatars`）挂载到该路径；为绝对 URL 时，服务端只下发给客户端拼接结果，不挂载本地目录。头像文件缺失或加载失败时，H5 与桌面客户端 MUST 显示首字母圆形兜底头像。
 
 #### Scenario: 相对路径拼接并本地提供
-- **WHEN** 配置 `BANG_AVATAR_BASE_URL=/avatars/`、`BANG_AVATAR_EXT=png`，成员 `benny` 登录，且 `BANG_AVATAR_DIR` 下存在 `benny.png`
+- **WHEN** 配置 `avatar.base_url: "/avatars/"`、`avatar.ext: "png"`，成员 `benny` 登录，且 `avatar.dir` 下存在 `benny.png`
 - **THEN** API 返回的 `avatar_url` 为 `/avatars/benny.png`，`GET /avatars/benny.png` 返回图片
 
 #### Scenario: 绝对路径只拼接不下发本地文件
-- **WHEN** 配置 `BANG_AVATAR_BASE_URL=https://cdn.example.com/avatars/`，成员 `kevin` 登录
+- **WHEN** 配置 `avatar.base_url: "https://cdn.example.com/avatars/"`，成员 `kevin` 登录
 - **THEN** API 返回 `avatar_url` 为 `https://cdn.example.com/avatars/kevin.png`，服务端不提供本地 `/avatars/` 目录
 
 #### Scenario: 头像文件不存在时前端兜底

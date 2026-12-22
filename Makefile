@@ -79,9 +79,9 @@ smoke: ## 冒烟测试（构建 → 启动 → 断言 → 清理）
 build-h5: ## 构建手机 H5 到 server/internal/webui/dist
 	cd h5 && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
 
-dev-server: ## 本地启动帮开门 Go 服务端（需先设置 BANG_SHARED_PASSWORD）
-	@test -n "$$BANG_SHARED_PASSWORD" || { echo "请先设置 BANG_SHARED_PASSWORD，例如：BANG_SHARED_PASSWORD=dev-pass make dev-server"; exit 1; }
-	go run ./server/cmd/server
+dev-server: ## 本地启动帮开门 Go 服务端（默认读取根目录 config.yaml）
+	@test -f config.yaml || { echo "请先准备 config.yaml：cp deploy/config.yaml.example config.yaml，并修改 auth.shared_password"; exit 1; }
+	go run ./server/cmd/server -config config.yaml
 
 dev-h5: ## 本地启动手机 H5 开发服务（Vite 代理 /api 与 /ws 到 127.0.0.1:8080）
 	cd h5 && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run dev
