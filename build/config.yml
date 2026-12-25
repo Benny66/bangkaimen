@@ -29,7 +29,7 @@ info:
   comments: "Built using Wails (https://wails.io)"
   # 版本号单一真相（对应 scripts/set-version.sh 的写入目标）。
   # 必须是数字点分格式：Windows 的 NSIS VIProductVersion 不接受非数字版本。
-  version: "1.0.4"
+  version: "1.0.5"
 
 # 开发态配置（wails3 dev 读取）
 dev_mode:
