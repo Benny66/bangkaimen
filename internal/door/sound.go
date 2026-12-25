@@ -2,13 +2,9 @@ package door
 
 import (
 	_ "embed"
-	"errors"
 	"fmt"
-	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sync"
 )
 
@@ -62,29 +58,5 @@ func (p *systemSoundPlayer) Play() error {
 	if err := p.prepare(); err != nil {
 		return fmt.Errorf("准备提示音失败: %w", err)
 	}
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("afplay", p.path)
-	case "windows":
-		script := fmt.Sprintf("(New-Object Media.SoundPlayer '%s').PlaySync()", p.path)
-		cmd = exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	default:
-		if _, err := exec.LookPath("paplay"); err == nil {
-			cmd = exec.Command("paplay", p.path)
-		} else if _, err := exec.LookPath("aplay"); err == nil {
-			cmd = exec.Command("aplay", "-q", p.path)
-		} else {
-			return errors.New("当前平台缺少可用的音频播放器（paplay/aplay）")
-		}
-	}
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("启动提示音播放失败: %w", err)
-	}
-	go func() {
-		if err := cmd.Wait(); err != nil {
-			slog.Warn("提示音播放结束异常", "err", err)
-		}
-	}()
-	return nil
+	return playSystemSound(p.path)
 }

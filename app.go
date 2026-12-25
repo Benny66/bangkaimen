@@ -175,6 +175,9 @@ func (a *App) restoreWindow() {
 	}
 	w.Show()
 	w.UnMinimise()
+	// 平台置前钩子：Windows 需要显式把窗口抬到前台（见 restore_window_windows.go），
+	// 其他平台为空实现，保持既有行为。
+	activateWindow(w)
 	slog.Info("窗口已恢复显示")
 }
 
